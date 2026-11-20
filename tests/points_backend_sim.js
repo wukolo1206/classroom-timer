@@ -329,6 +329,23 @@ test('after the ticket-rule cutoff a quiz ticket needs plus2+5 (default 95, per-
   assert.equal(e.ctx.pointQuizTicket_(20,95),true); assert.equal(e.ctx.pointQuizTicket_(20,94.9),false); assert.equal(e.ctx.pointQuizTicket_(19,100),false);
   assert.equal(e.ctx.pointQuizTicket_(20,100,{plus1:90,plus2:100}),true); assert.equal(e.ctx.pointQuizTicket_(20,99,{plus1:90,plus2:97}),false);
 });
+test('teacher-set ticket bonus from 抽獎券標準 B2 changes the ticket score; bad values fall back to 5', () => {
+  const e=env(), since=e.ctx.QUIZ_TICKET_RULE_SINCE.getTime(), t=n=>new Date(since+n*1000);
+  e.quiz.sheets={
+    '抽獎券標準':[['+2 分數再加幾分',2,'x']],
+    '集點加點標準':[['02','李晨睿',60,70,'x']],
+    '綜合練習成績單':[[t(1),'408','01','游濬謙','general','國語','L1',20,92],[t(2),'408','01','游濬謙','general','國語','L1',20,91.9],
+      [t(3),'408','02','李晨睿','general','國語','L1',20,72]]};
+  const out=e.ctx.getPointBundle();
+  assert.deepEqual(out.events.filter(x=>x.itemId==='ticket:1').map(x=>[x.seat,x.batchId]),
+    [[1,'quizticket408_general_'+t(1).getTime()+'_1'],[2,'quizticket408_general_'+t(3).getTime()+'_2']],'bonus 2: default needs 92, plus2 70 needs 72');
+  const sheetWith=v=>({getSheetByName:n=>n==='抽獎券標準'?{getLastRow:()=>2,getRange:()=>({getValues:()=>[[v]]})}:null});
+  assert.equal(e.ctx.pointQuizTicketBonus_(sheetWith(0)),0);
+  assert.equal(e.ctx.pointQuizTicketBonus_(sheetWith(10)),10);
+  ['',-1,101,2.5,'abc',null].forEach(v=>assert.equal(e.ctx.pointQuizTicketBonus_(sheetWith(v)),5,'fallback for '+v));
+  assert.equal(e.ctx.pointQuizTicketBonus_({getSheetByName:()=>null}),5);
+  assert.equal(e.ctx.pointQuizTicket_(20,90,undefined,0),true); assert.equal(e.ctx.pointQuizTicket_(20,99,{plus1:80,plus2:90},10),false);
+});
 test('open series controls the pool; empty pool refuses; reserved ids and bad series are rejected', () => {
   const e=env(); e.ctx.commitPointBatch(grant('g1',3));
   let st=e.ctx.getPointBundle().settings;

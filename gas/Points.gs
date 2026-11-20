@@ -67,7 +67,7 @@ var AVATAR_TICKET_SINCE = new Date('2026-11-18T00:00:00+08:00');
 // 2026-11-19 起抽獎券門檻提高：要達「+2 點分數再加 5 分」（預設 95，最高 100）。
 // 這之後交的卷，quiz_award 本身不再算券，改由匯入時另寫一筆 ticket:1（編號 quizticket408_…）；之前的卷照舊（已發的券不收回）。
 var QUIZ_TICKET_RULE_SINCE = new Date('2026-11-19T16:40:00+08:00');
-var QUIZ_TICKET_BONUS = 5;
+var QUIZ_TICKET_BONUS = 5;   // 預設；老師可在測驗平台教師介面改，存測驗成績試算表「抽獎券標準」分頁 B2
 function pointAvatarCount_() {
   var last = POINT_AVATAR_SERIES[POINT_AVATAR_SERIES.length - 1];
   return last.from + last.count;
@@ -322,11 +322,19 @@ function pointQuizDelta_(total, score, rule) {
   rule = rule || {plus1:80, plus2:90};
   return score >= rule.plus2 ? 2 : score >= rule.plus1 ? 1 : 0;
 }
-// 抽獎券門檻（與測驗平台 quizPointAward_ 的 ticket 相同）：20 題以上，且分數 ≥ min(100, +2 分數 + 5)。
-function pointQuizTicket_(total, score, rule) {
+// 抽獎券門檻（與測驗平台 quizPointAward_ 的 ticket 相同）：20 題以上，且分數 ≥ min(100, +2 分數 + 加分)。
+function pointQuizTicket_(total, score, rule, bonus) {
   if (!(total >= 20)) return false;
   rule = rule || {plus1:80, plus2:90};
-  return score >= Math.min(100, rule.plus2 + QUIZ_TICKET_BONUS);
+  if (typeof bonus !== 'number') bonus = QUIZ_TICKET_BONUS;
+  return score >= Math.min(100, rule.plus2 + bonus);
+}
+// 讀老師設定的「+2 分數再加幾分」（0～100 整數）；沒有分頁或格式不對用預設
+function pointQuizTicketBonus_(ss) {
+  var sheet = ss.getSheetByName('抽獎券標準');
+  if (!sheet || sheet.getLastRow() < 2) return QUIZ_TICKET_BONUS;
+  var v = sheet.getRange(2, 2, 1, 1).getValues()[0][0], n = Number(v);
+  return v !== '' && v !== null && Number.isInteger(n) && n >= 0 && n <= 100 ? n : QUIZ_TICKET_BONUS;
 }
 function pointQuizRules_(ss) {
   var sheet = ss.getSheetByName('集點加點標準'), out = {};
@@ -348,7 +356,7 @@ function pointQuizTime_(value) {
 }
 // 每次交卷一筆；編號 quiz408_<系統>_<交卷時間毫秒>_<座號>。只讀各表最後 300 列（成績依時間追加）。
 function pointQuizAwards_() {
-  var ss = SpreadsheetApp.openById(QUIZ_SPREADSHEET_ID), out = [], rules = pointQuizRules_(ss);
+  var ss = SpreadsheetApp.openById(QUIZ_SPREADSHEET_ID), out = [], rules = pointQuizRules_(ss), ticketBonus = pointQuizTicketBonus_(ss);
   QUIZ_SCORE_SHEETS.forEach(function (name) {
     var sheet = ss.getSheetByName(name);
     if (!sheet || sheet.getLastRow() < 2) return;
@@ -363,7 +371,7 @@ function pointQuizAwards_() {
       var scope = String(shown[i][6]).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 30);
       out.push({id:'quiz408_' + system + '_' + time.getTime() + '_' + seat, seat:seat, delta:delta,
         label:('測驗加點：' + (QUIZ_SYSTEM_LABELS[system] || system) + (scope ? ' ' + scope : '') + ' ' + Math.round(score) + '分').slice(0, 80),
-        ticket: time >= QUIZ_TICKET_RULE_SINCE && pointQuizTicket_(total, score, rules[seat])});
+        ticket: time >= QUIZ_TICKET_RULE_SINCE && pointQuizTicket_(total, score, rules[seat], ticketBonus)});
     });
   });
   return out;
