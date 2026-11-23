@@ -1,3 +1,22 @@
+# 工作交接 — 2026-11-23 下午（GAS @69 抽獎券有加點就給、@70 防刷題）
+
+## 目前狀態
+- **@69**：`QUIZ_TICKET_ANY_SINCE`（2026-11-23 13:40）之後交的卷，有加點就另寫 `ticket:1`；之前照舊用 `pointQuizTicket_`，不補發。
+- **@70**：`QUIZ_NEW_RULE_SINCE`（11-23 0:00）之後，測驗成績表 L 欄「新題數」×2 < 題數 → 不加點、不給券；L 空白照舊。測驗平台 @62 交卷時寫入 L 欄。
+
+## 本次驗證
+- `node tests/points_backend_sim.js` 39 組通過（新增分界前後與新題數門檻各一組；quiz mock 補 getLastColumn）。
+- clasp deploy 原 deploymentId，/exec 回應 200。
+
+## 下次接續
+1. 確認匯入結果：+1 學生有 🎟、新題不到一半的卷沒有加點。
+2. 課堂實測 408 預設 3D。
+
+## 注意事項
+- 前端 points.js 不用跟著改：13:40 之後的券只靠 `ticket:1` 事件推導。
+- 新題數由測驗平台計算；本專案只讀 L 欄，不要在這裡重算掌握。
+
+---
 # 注意：測驗抽獎券門檻（GAS @67）的改動已被一起 commit — 2026-11-19 16:54
 
 - 另一個工作階段尚未 commit 的「測驗抽獎券門檻提高為 +2 分數＋5、改寫 ticket:1」改動（gas/Points.gs、gas/index.html、index.html、points/points.js、tests/points_backend_sim.js、DECISIONS.md 一段）被我以 `git commit -a` 誤併入 **92eaada**（訊息寫成「歷史卡片修正上線版本號」）並 push 到 GitHub。內容未改動；`node tests/points_backend_sim.js` 36 項通過。老師決定維持現狀。

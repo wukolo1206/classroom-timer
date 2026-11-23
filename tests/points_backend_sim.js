@@ -35,7 +35,7 @@ function env(documentLockUnavailable = false, activeSpreadsheetUnavailable = fal
     if (quiz.fail) throw Error('simulated quiz outage');
     const pick = (rows, r, c, nr, nc) => rows.slice(r-2, r-2+nr).map(x => x.slice(c-1, c-1+nc));
     const shown = v => v instanceof Date ? (v.getMonth()+1)+'-'+v.getDate() : String(v);
-    const table = rows => ({getLastRow: () => rows.length + 1, getRange: (r, c, nr, nc) => ({getValues: () => pick(rows, r, c, nr, nc), getDisplayValues: () => pick(rows, r, c, nr, nc).map(x => x.map(shown))})});
+    const table = rows => ({getLastRow: () => rows.length + 1, getLastColumn: () => Math.max(1, ...rows.map(r => r.length)), getRange: (r, c, nr, nc) => ({getValues: () => pick(rows, r, c, nr, nc), getDisplayValues: () => pick(rows, r, c, nr, nc).map(x => x.map(shown))})});
     return {getSheetByName: name => quiz.sheets && quiz.sheets[name] ? table(quiz.sheets[name]) : null};
   }
   vm.runInContext(fs.readFileSync(file, 'utf8'), ctx);
@@ -345,6 +345,29 @@ test('teacher-set ticket bonus from 抽獎券標準 B2 changes the ticket score;
   ['',-1,101,2.5,'abc',null].forEach(v=>assert.equal(e.ctx.pointQuizTicketBonus_(sheetWith(v)),5,'fallback for '+v));
   assert.equal(e.ctx.pointQuizTicketBonus_({getSheetByName:()=>null}),5);
   assert.equal(e.ctx.pointQuizTicket_(20,90,undefined,0),true); assert.equal(e.ctx.pointQuizTicket_(20,99,{plus1:80,plus2:90},10),false);
+});
+test('after QUIZ_TICKET_ANY_SINCE any +1/+2 quiz gives a ticket; earlier quizzes keep the old rule (no back-fill)', () => {
+  const e=env(), any=e.ctx.QUIZ_TICKET_ANY_SINCE.getTime(), t=n=>new Date(any+n*1000);
+  e.quiz.sheets={
+    '集點加點標準':[['02','李晨睿',60,70,'x']],
+    '綜合練習成績單':[[new Date(any-1000),'408','01','游濬謙','general','國語','L1',20,85],
+      [t(1),'408','01','游濬謙','general','國語','L2',20,80],
+      [t(2),'408','01','游濬謙','general','國語','L3',20,79.9],
+      [t(3),'408','02','李晨睿','general','國語','L3',20,60],
+      [t(4),'408','01','游濬謙','general','國語','L4',19,100]]};
+  const out=e.ctx.getPointBundle();
+  assert.deepEqual(out.events.filter(x=>x.itemId==='quiz_award').map(x=>[x.seat,x.delta]),[[1,1],[1,1],[2,1]]);
+  assert.deepEqual(out.events.filter(x=>x.itemId==='ticket:1').map(x=>[x.seat,x.batchId]),
+    [[1,'quizticket408_general_'+t(1).getTime()+'_1'],[2,'quizticket408_general_'+t(3).getTime()+'_2']],'85 before cutoff: no ticket; 80 (+1) after: ticket; plus1 60 -> 60 ticket');
+});
+test('anti-grinding: after QUIZ_NEW_RULE_SINCE a quiz whose 新題數 (col L) is under half gives no points and no ticket; blank L passes', () => {
+  const e=env(), s=e.ctx.QUIZ_NEW_RULE_SINCE.getTime(), any=e.ctx.QUIZ_TICKET_ANY_SINCE.getTime(), t=n=>new Date(Math.max(s,any)+n*1000);
+  const row=(n,seat,score,newCount)=>{const r=[t(n),'408',seat,'x','exam','社會','3-1',20,score,'[]','[]']; if(newCount!==undefined) r.push(newCount); return r;};
+  e.quiz.sheets={'期末考成績單':[row(1,'01',95,10),row(2,'01',95,9),row(3,'02',85),row(4,'03',90,''),row(5,'04',100,0),row(6,'05',80,20)]};
+  const out=e.ctx.getPointBundle();
+  assert.deepEqual(out.events.filter(x=>x.itemId==='quiz_award').map(x=>[x.seat,x.delta]),[[1,2],[2,1],[3,2],[5,1]],'9/20 and 0/20 new are skipped; 10/20 passes; blank passes');
+  assert.deepEqual(out.events.filter(x=>x.itemId==='ticket:1').map(x=>x.seat),[1,2,3,5]);
+  assert.equal(e.ctx.pointQuizEnoughNew_(10,20),true); assert.equal(e.ctx.pointQuizEnoughNew_(9,20),false); assert.equal(e.ctx.pointQuizEnoughNew_('',20),true);
 });
 test('open series controls the pool; empty pool refuses; reserved ids and bad series are rejected', () => {
   const e=env(); e.ctx.commitPointBatch(grant('g1',3));

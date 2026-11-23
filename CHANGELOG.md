@@ -1,3 +1,12 @@
+## GAS @70 — 防刷題：新題數過半才加點（2026-11-23）
+- `QUIZ_NEW_RULE_SINCE`（11-23 0:00）之後的卷，成績表 L 欄「新題數」×2 < 題數 → 不加點、不給券（`pointQuizEnoughNew_`）；L 欄空白（舊卷、其他測驗）照舊。
+- `pointQuizAwards_` 讀到最多 12 欄。測試 39 組（新增新題數門檻一組；quiz 試算表 mock 補 getLastColumn）。
+
+## GAS @69 — 測驗抽獎券改為「有加點就給」（2026-11-23）
+- `QUIZ_TICKET_ANY_SINCE`（2026-11-23 13:40）之後交的卷，只要有加點（+1 或 +2）就另寫 `ticket:1`；之前的卷照舊用 `pointQuizTicket_`（+2 分數＋加分），不補發。
+- 測驗平台 @61 慶祝畫面與教師介面同步。前端 points.js 不用改（券數只看 `ticket:1` 事件）。
+- 測試：points_backend_sim 38 組（新增分界前後各一例）。
+
 ## GAS @68 — 抽獎券加分改讀老師設定（2026-11-20）
 - `pointQuizTicketBonus_` 讀測驗成績試算表「抽獎券標準」B2（老師在測驗平台 @58 教師介面設定，0～100 整數，缺或錯用 5）；`pointQuizTicket_(total, score, rule, bonus)`。
 - 測試：points_backend_sim 37 組（新增老師加分與錯值回退）；測驗平台 points_award_sim 加分 0/2/5/10/30 × 9045 組一致。

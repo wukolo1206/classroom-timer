@@ -67,7 +67,12 @@ var AVATAR_TICKET_SINCE = new Date('2026-11-18T00:00:00+08:00');
 // 2026-11-19 起抽獎券門檻提高：要達「+2 點分數再加 5 分」（預設 95，最高 100）。
 // 這之後交的卷，quiz_award 本身不再算券，改由匯入時另寫一筆 ticket:1（編號 quizticket408_…）；之前的卷照舊（已發的券不收回）。
 var QUIZ_TICKET_RULE_SINCE = new Date('2026-11-19T16:40:00+08:00');
-var QUIZ_TICKET_BONUS = 5;   // 預設；老師可在測驗平台教師介面改，存測驗成績試算表「抽獎券標準」分頁 B2
+// 2026-11-23 13:40 起抽獎券門檻放寬：只要有加點（+1 或 +2）就給 1 張；之前交的卷照舊用上面的門檻（不補發）。
+var QUIZ_TICKET_ANY_SINCE = new Date('2026-11-23T13:40:00+08:00');
+// 防刷題（2026-11-23 起）：成績表 L 欄「新題數」（測驗平台交卷時算：還沒掌握的題目數）不到題數一半 → 不加點、不給券。
+// L 欄空白（舊卷、沒有題目 ID 的測驗）照舊。測驗平台 quizPointAward_ 用同一條規則顯示給學生。
+var QUIZ_NEW_RULE_SINCE = new Date('2026-11-23T00:00:00+08:00');   // 之前的列本來就沒有 L 欄，設今天 0 點不會有空窗
+var QUIZ_TICKET_BONUS = 5;   // 預設（只用於 QUIZ_TICKET_ANY_SINCE 之前的卷）；老師可在測驗平台教師介面改，存測驗成績試算表「抽獎券標準」分頁 B2
 function pointAvatarCount_() {
   var last = POINT_AVATAR_SERIES[POINT_AVATAR_SERIES.length - 1];
   return last.from + last.count;
@@ -329,6 +334,12 @@ function pointQuizTicket_(total, score, rule, bonus) {
   if (typeof bonus !== 'number') bonus = QUIZ_TICKET_BONUS;
   return score >= Math.min(100, rule.plus2 + bonus);
 }
+// 新題數（L 欄）至少題數一半才算；空白或非數字＝沒有資料，照舊給
+function pointQuizEnoughNew_(value, total) {
+  if (value === '' || value === null || value === undefined) return true;
+  var n = Number(value);
+  return !isFinite(n) || n * 2 >= total;
+}
 // 讀老師設定的「+2 分數再加幾分」（0～100 整數）；沒有分頁或格式不對用預設
 function pointQuizTicketBonus_(ss) {
   var sheet = ss.getSheetByName('抽獎券標準');
@@ -361,17 +372,19 @@ function pointQuizAwards_() {
     var sheet = ss.getSheetByName(name);
     if (!sheet || sheet.getLastRow() < 2) return;
     var start = Math.max(2, sheet.getLastRow() - 299);
-    var range = sheet.getRange(start, 1, sheet.getLastRow() - start + 1, 9);
+    var range = sheet.getRange(start, 1, sheet.getLastRow() - start + 1, Math.max(9, Math.min(12, sheet.getLastColumn())));
     // 課別範圍如「1-2」會被試算表自動轉成日期，說明文字改用畫面顯示值。
     var shown = range.getDisplayValues();
     range.getValues().forEach(function (r, i) {
       var time = pointQuizTime_(r[0]), seat = Number(r[2]), system = String(r[4]).replace(/[^a-z]/g, '');
       var total = Number(r[7]), score = Number(r[8]), delta = pointQuizDelta_(total, score, rules[seat]);
       if (!time || time < QUIZ_IMPORT_SINCE || String(r[1]).trim() !== '408' || !Number.isInteger(seat) || !system || !delta) return;
+      if (time >= QUIZ_NEW_RULE_SINCE && !pointQuizEnoughNew_(r[11], total)) return;
       var scope = String(shown[i][6]).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 30);
       out.push({id:'quiz408_' + system + '_' + time.getTime() + '_' + seat, seat:seat, delta:delta,
         label:('測驗加點：' + (QUIZ_SYSTEM_LABELS[system] || system) + (scope ? ' ' + scope : '') + ' ' + Math.round(score) + '分').slice(0, 80),
-        ticket: time >= QUIZ_TICKET_RULE_SINCE && pointQuizTicket_(total, score, rules[seat], ticketBonus)});
+        // 走到這裡 delta 一定 > 0：QUIZ_TICKET_ANY_SINCE 之後有加點就有券
+        ticket: time >= QUIZ_TICKET_RULE_SINCE && (time >= QUIZ_TICKET_ANY_SINCE || pointQuizTicket_(total, score, rules[seat], ticketBonus))});
     });
   });
   return out;
