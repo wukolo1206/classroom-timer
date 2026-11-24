@@ -100,20 +100,21 @@ function pointCollection_(events, settings, seat) {
   var undone = {}, base = settings && settings.avatars || {};
   events.forEach(function (e) { if (e.type === 'undo') undone[e.originalBatchId] = true; });
   var first = Number.isInteger(base[seat]) && base[seat] >= 0 && base[seat] < pointAvatarCount_() ? base[seat] : seat % 8;
-  var owned = {}, current = first, tickets = 0, draws = 0;
+  var owned = {}, current = first, tickets = 0, draws = 0, offs = 0;
   owned[first] = true;
   events.forEach(function (e) {
     if (e.seat !== seat || e.type !== 'score' || undone[e.batchId]) return;
     var bought = pointAvatarIndex_(e.itemId), drawn = pointCollectionIndex_(e.itemId, 'draw'), equipped = pointCollectionIndex_(e.itemId, 'equip');
-    var grant = /^ticket:(\d{1,2})$/.exec(e.itemId || ''), quiz = /^quiz408_[a-z]+_(\d+)_\d+$/.exec(e.batchId || '');
+    var grant = /^ticket:(\d{1,2})$/.exec(e.itemId || ''), off = /^ticketoff:(\d{1,2})$/.exec(e.itemId || ''), quiz = /^quiz408_[a-z]+_(\d+)_\d+$/.exec(e.batchId || '');
     if (bought !== null) { owned[bought] = true; current = bought; }
     else if (drawn !== null) { owned[drawn] = true; draws++; }
     else if (equipped !== null) current = equipped;
     else if (grant) tickets += Number(grant[1]);
+    else if (off) offs += Number(off[1]);
     else if (e.itemId === 'quiz_award' && e.delta > 0 && quiz && Number(quiz[1]) >= AVATAR_TICKET_SINCE.getTime() && Number(quiz[1]) < QUIZ_TICKET_RULE_SINCE.getTime()) tickets++;
   });
   if (!owned[current]) current = first;
-  return {owned:owned, current:current, tickets:Math.max(0, tickets - draws)};
+  return {owned:owned, current:current, tickets:Math.max(0, tickets - draws - offs)};
 }
 function pointBatch_(batch) {
   if (!batch || typeof batch !== 'object') pointError_('批次格式不正確');
@@ -146,7 +147,7 @@ function pointBatch_(batch) {
       if (typeof batch.delta !== 'number' || !Number.isInteger(batch.delta) || batch.delta >= 0 || batch.delta < -1000000) pointError_('拍賣扣點須為 1 到 1000000 的正整數');
       request.delta = batch.delta;
       request.label = '拍賣扣點';
-    } else if (request.itemId === 'draw' || /^(equip|ticket):\d{1,2}$/.test(request.itemId)) {
+    } else if (request.itemId === 'draw' || /^(equip|ticket|ticketoff):\d{1,2}$/.test(request.itemId)) {
       // 抽頭貼／換上／發券不動點數：分值固定 0。抽到哪一款由後端在鎖內決定，結果寫回 draw:N。
       if (batch.delta !== 0) pointError_('抽頭貼、換上與發券的分值須為 0');
       request.delta = 0;
@@ -156,6 +157,11 @@ function pointBatch_(batch) {
       } else if (request.itemId.indexOf('equip:') === 0) {
         if (pointCollectionIndex_(request.itemId, 'equip') === null || request.seats.length !== 1) pointError_('換上頭貼資料不正確');
         request.label = '換上頭貼';
+      } else if (request.itemId.indexOf('ticketoff:') === 0) {
+        // 扣抽獎券（按錯時收回）：張數不能超過學生目前持有的券，檢查在鎖內做
+        var off = Number(request.itemId.slice(10));
+        if (off < 1 || off > 20) pointError_('扣券張數須為 1 到 20');
+        request.label = '老師扣抽獎券';
       } else {
         var count = Number(request.itemId.slice(7));
         if (count < 1 || count > 20) pointError_('發券張數須為 1 到 20');
@@ -286,6 +292,12 @@ function pointCommitLocked_(sheet, data, request, device) {
       if (!pool.length) pointError_('老師尚未開放任何系列，無法抽頭貼');
       request.itemId = 'draw:' + pool[Math.floor(Math.random() * pool.length)];
     } else if (!collection.owned[pointCollectionIndex_(request.itemId, 'equip')]) pointError_('尚未擁有這個頭貼');
+  }
+  if (request.type === 'score' && /^ticketoff:\d{1,2}$/.test(request.itemId)) {
+    var offConfig = pointSettings_().settings, offCount = Number(request.itemId.slice(10));
+    request.seats.forEach(function (target) {
+      if (pointCollection_(data.events, offConfig, target.seat).tickets < offCount) pointError_(target.seat + ' 號的抽獎券不足 ' + offCount + ' 張，無法扣除');
+    });
   }
   var time = new Date().toISOString();
   var events = targets.map(function (target, index) {
@@ -484,7 +496,7 @@ function pointValidateSettings_(settings) {
   var items = settings.items.map(function (item) {
     if (!item) pointError_('項目格式不正確');
     var id = pointId_(item.id), delta = pointDelta_(item.delta);
-    if (id === 'draw' || /^(avatar|equip|ticket|draw):/.test(id)) pointError_('項目編號為保留字');
+    if (id === 'draw' || /^(avatar|equip|ticket|ticketoff|draw):/.test(id)) pointError_('項目編號為保留字');
     if (ids[id]) pointError_('項目編號重複'); ids[id] = true;
     if (delta > 0) positive = true; else negative = true;
     return {id:id,label:pointText_(item.label,80,'項目名稱'),delta:delta};

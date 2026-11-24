@@ -2,10 +2,10 @@
 project: 班級紀錄器
 category: 學科工具集
 status: 維護中
-version: "GAS @70／全校版 v1.33／3D 花園第六期（408 預設 3D）"
+version: "GAS @71／全校版 v1.33／3D 花園第六期（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
-next_action: "確認測驗匯入：+1 有券（@69）、新題數不到一半不加點不給券（@70）；之後課堂實測 408 預設 3D"
-updated: 2026-11-23
+next_action: "課堂試用扣抽獎券（密碼 408，一分頁一次）；之後課堂實測 408 預設 3D"
+updated: 2026-11-24
 ---
 
 # CLAUDE.md — 班級計時器

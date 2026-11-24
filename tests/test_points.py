@@ -75,7 +75,7 @@ class Points(unittest.TestCase):
         ctx.route('**/script.google.com/**',lambda r:r.abort())
         if gas:ctx.add_init_script(MOCK)
         p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-        p.on('dialog',lambda d:d.accept());p.goto(self.url)
+        self.prompts=[];p.on('dialog',lambda d:(self.prompts.append(d.type),d.accept('408' if d.type=='prompt' else None)));p.goto(self.url)
         p.locator('#tab-points-btn').click(timeout=3000)
         p.wait_for_selector('#points-students .points-card');p.wait_for_timeout(150)
         self.addCleanup(lambda:self.assertEqual(errors,[]));return p
@@ -264,6 +264,24 @@ class Points(unittest.TestCase):
             p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)[aria-pressed="false"]').click();p.wait_for_timeout(300)
             self.assertEqual(self.avatar_of(p),before,'換回原本的頭貼也不用錢');self.assertEqual(self.value(p),5)
             p.locator('#points-history').click();self.assertIn('抽頭貼',p.locator('#points-history-list').inner_text())
+    def test_take_back_ticket_needs_password_once_per_tab(self):
+        for gas in [False,True]:
+            p=self.open(gas=gas)
+            p.locator('[data-point-seat="1"]').click()
+            self.assertTrue(p.locator('#points-award-ticket-off').is_disabled(),'沒有券不能扣');p.locator('#points-award-close').click()
+            self.grant(p);self.grant(p)
+            self.assertEqual(self.prompts.count('prompt'),1,'同一分頁只問一次密碼')
+            self.assertEqual(p.locator('[data-point-seat="1"] .points-ticket').inner_text(),'🎟2')
+            p.locator('[data-point-seat="1"]').click();p.locator('#points-award-ticket-off').click();p.wait_for_timeout(300)
+            self.assertEqual(p.locator('[data-point-seat="1"] .points-ticket').inner_text(),'🎟1')
+            self.assertEqual(self.prompts.count('prompt'),1)
+            p.locator('#points-history').click();self.assertIn('老師扣抽獎券',p.locator('#points-history-list').inner_text())
+    def test_wrong_ticket_password_blocks_grant(self):
+        p=self.open()
+        p.evaluate("window.prompt=function(){return '123';}")
+        self.grant(p)
+        self.assertEqual(p.locator('[data-point-seat="1"] .points-ticket').count(),0,'密碼錯不能發券')
+        self.assertIn('密碼錯誤',p.locator('#points-message').inner_text())
     def test_undo_draw_returns_ticket_and_removes_avatar(self):
         for gas in [False,True]:
             p=self.open(gas=gas);self.grant(p);self.draw(p);p.locator('#points-avatar-close').click()

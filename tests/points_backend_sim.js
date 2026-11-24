@@ -292,6 +292,19 @@ test('undoing a draw returns the ticket and removes the avatar; equip needs owne
   assert.equal(collection(e).current,1,'current falls back when its avatar is no longer owned');
   assert.equal(total(out,1),0);
 });
+test('teacher can take back a mistaken ticket; cannot take more than held; undo restores it', () => {
+  const e=env();
+  const off=(id,n,seats=[1])=>({...grant(id,n,seats),itemId:'ticketoff:'+n});
+  assert.throws(()=>e.ctx.commitPointBatch(off('o0',1)),/抽獎券不足/);
+  e.ctx.commitPointBatch(grant('g1',2,[1,2]));
+  e.ctx.commitPointBatch(off('o1',1,[1]));
+  assert.equal(collection(e,1).tickets,1); assert.equal(collection(e,2).tickets,2);
+  assert.throws(()=>e.ctx.commitPointBatch(off('o2',2,[1])),/1 號的抽獎券不足/);
+  assert.throws(()=>e.ctx.commitPointBatch({...off('o3',1),delta:-1}),/分值須為 0/);
+  e.ctx.commitPointBatch({type:'undo',originalBatchId:'o1',device:'A'});
+  assert.equal(collection(e,1).tickets,2);
+  assert.equal(total(e.ctx.getPointBundle(),1),0,'points untouched');
+});
 test('quiz tickets only after the cutoff (points still imported); teacher grants work for many seats', () => {
   const e=env(), since=e.ctx.AVATAR_TICKET_SINCE.getTime(), t=n=>new Date(since+n*1000);
   e.ctx.commitPointBatch(grant('g0',1,[1,2]));
