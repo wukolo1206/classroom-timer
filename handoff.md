@@ -1,3 +1,26 @@
+# 工作交接 — 2026-11-24（GAS @71 扣抽獎券＋發扣券密碼）
+
+## 目前狀態
+- **@71 已上線**（原 deploymentId，網址不變）：加扣點視窗新增「↩ 扣 1 張抽獎券（按錯收回）」，事件 `ticketoff:N`、分值 0；只扣有券的學生，後端鎖內再檢查券數。可用「復原上一筆」撤回。
+- 發券／扣券／全班發券前要輸入密碼 408；同一分頁一次（sessionStorage `c408TicketUnlock`）。
+- commit 34ef4d7（只限本專案檔案），**尚未 push**（GitHub Pages 的 index.html 還是舊版）。
+
+## 本次驗證
+- `node tests/points_backend_sim.js` 40 組通過（新增扣券：不足被擋、只扣指定生、分值須 0、復原還券）。
+- `python -X utf8 tests/test_points.py` 55 項 OK（新增扣券＋密碼只問一次、密碼錯不能發券）。
+- 正式 /exec 回 200，頁面含 `points-award-ticket-off`、`c408TicketUnlock`。尚未在大屏實際點過。
+
+## 下次接續
+1. 課堂實測：按錯發券 → 扣 1 張，確認 🎟 數字減少、歷史出現「老師扣抽獎券」。
+2. 要不要 push 讓 Pages 版同步（待老師決定）。
+3. 課堂實測 408 預設 3D。
+
+## 注意事項
+- 券數公式前後端要一致：發券（ticket:N＋舊 quiz_award）−抽（draw:N）−扣（ticketoff:N），`Points.gs pointCollection_` 與 index.html `collections()` 兩處。
+- `ticketoff` 已列為項目編號保留字。密碼在前端，只防誤按，不是安全機制。
+- gas/index.html 是 root index.html 的複本，改完要 `cp index.html gas/index.html`。
+
+---
 # 工作交接 — 2026-11-23 下午（GAS @69 抽獎券有加點就給、@70 防刷題）
 
 ## 目前狀態
