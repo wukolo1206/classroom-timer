@@ -1,7 +1,7 @@
 // garden3d/partners.js
 // Partner figures in the 3D garden: stable seat -> slot, arrive / leave animations, avatar swaps.
 import * as THREE from '../vendor/three/three.module.min.js?v=3e690ac7d1';
-import { puffyFor, labelTexture } from './figures.js?v=84a4a7c24a';
+import { puffyFor, labelTexture } from './figures.js?v=8814880502';
 import { generateSlots, figureScale, groundY } from './layout.js?v=24350342a5';
 import { createProp, disposeProp } from './props.js?v=d606433c39';
 

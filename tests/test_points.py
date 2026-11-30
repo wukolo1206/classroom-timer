@@ -21,7 +21,7 @@ MOCK = r"""
    if(b.itemId==='draw'&&!c.events.some(e=>e.batchId===b.id)){
      const mine=c.events.filter(e=>e.seat===b.seats[0].seat),tk=mine.filter(e=>/^ticket:/.test(e.itemId)).reduce((n,e)=>n+Number(e.itemId.slice(7)),0)-mine.filter(e=>/^draw:/.test(e.itemId)).length;
      if(tk<1)throw Error('永久：沒有抽獎券');
-     b=Object.assign({},b,{itemId:'draw:'+(24+Math.floor(Math.random()*14))});
+     sessionStorage.setItem('__lastDrawSeries',b.series||'');b=Object.assign({},b,{itemId:'draw:'+(b.series==='festival'?38+Math.floor(Math.random()*12):24+Math.floor(Math.random()*14))});
    }
    if(/^equip:/.test(b.itemId||'')&&sessionStorage.getItem('__pointsEquipReject'))throw Error('永久：尚未擁有這個頭貼');
    let id=b.id,seats=b.seats,delta=b.delta,label=b.label;
@@ -223,10 +223,10 @@ class Points(unittest.TestCase):
     def test_avatar_gallery_all_series_locked_until_owned(self):
         p=self.open(gas=True);p.locator('#points-settings').click();p.wait_for_selector('#points-settings-modal:not([hidden])')
         p.locator('#points-settings-avatars .points-avatar-picker').first.click(timeout=3000)
-        self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-choice').count(),38)
-        self.assertEqual(p.locator('#points-avatar-gallery .points-series-title').count(),2)
+        self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-choice').count(),50)
+        self.assertEqual(p.locator('#points-avatar-gallery .points-series-title').count(),3)
         self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').count(),1,'只有起始頭貼已擁有')
-        self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-locked:disabled').count(),37)
+        self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-locked:disabled').count(),49)
         self.assertEqual(p.locator('#points-avatar-gallery [aria-pressed="true"]').get_attribute('data-avatar'),'1')
     def test_award_animates_selected_character(self):
         p=self.open();self.score(p,1,4)
@@ -242,7 +242,7 @@ class Points(unittest.TestCase):
         p.locator('[data-point-seat="%s"]'%seat).click();p.locator('#points-award-ticket').click();p.wait_for_timeout(300)
     def draw(self,p,seat=1):
         p.locator('[data-point-seat="%s"]'%seat).click();p.locator('#points-award-avatar').click()
-        p.locator('#points-avatar-draw .points-draw-button').click()
+        p.locator('#points-avatar-draw .points-draw-button').first.click()
         p.wait_for_selector('#points-avatar-preview button',timeout=6000)
     def test_draw_needs_ticket_costs_no_points_and_equip_is_free(self):
         for gas in [False,True]:
@@ -264,6 +264,24 @@ class Points(unittest.TestCase):
             p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)[aria-pressed="false"]').click();p.wait_for_timeout(300)
             self.assertEqual(self.avatar_of(p),before,'換回原本的頭貼也不用錢');self.assertEqual(self.value(p),5)
             p.locator('#points-history').click();self.assertIn('抽頭貼',p.locator('#points-history-list').inner_text())
+    def test_student_chooses_series_and_spin_starts_before_result(self):
+        for gas in [False,True]:
+            p=self.open(gas=gas);self.grant(p)
+            p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
+            self.assertEqual(p.locator('.points-draw-button').count(),2)
+            p.locator('.points-draw-button[data-series="festival"]').click()
+            self.assertIn('抽取中',p.locator('#points-avatar-preview').inner_text())
+            p.wait_for_selector('#points-avatar-preview button',timeout=6000)
+            owned=p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').evaluate_all('ns=>ns.map(n=>Number(n.dataset.avatar))')
+            self.assertTrue(any(38<=n<=49 for n in owned),owned)
+            if gas:self.assertEqual(p.evaluate("sessionStorage.getItem('__lastDrawSeries')"),'festival')
+    def test_draw_failure_stops_spin_and_keeps_ticket(self):
+        p=self.open(gas=True);self.grant(p)
+        p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
+        p.evaluate("sessionStorage.setItem('__pointsFail','1')")
+        p.locator('.points-draw-button').first.click();p.wait_for_timeout(900)
+        self.assertIn('沒有抽成功',p.locator('#points-avatar-preview').inner_text())
+        self.assertTrue(p.locator('.points-draw-button').first.is_enabled())
     def test_take_back_ticket_needs_password_once_per_tab(self):
         for gas in [False,True]:
             p=self.open(gas=gas)
@@ -292,10 +310,10 @@ class Points(unittest.TestCase):
             self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').count(),1)
     def test_open_series_setting_and_grant_whole_class(self):
         p=self.open(gas=True);p.locator('#points-settings').click();p.wait_for_selector('#points-settings-modal:not([hidden])')
-        boxes=p.locator('#points-settings-series input[type=checkbox]');self.assertEqual(boxes.count(),2)
-        self.assertFalse(boxes.nth(0).is_checked());self.assertTrue(boxes.nth(1).is_checked(),'預設只開放台灣點心精靈')
+        boxes=p.locator('#points-settings-series input[type=checkbox]');self.assertEqual(boxes.count(),3)
+        self.assertFalse(boxes.nth(0).is_checked());self.assertTrue(boxes.nth(1).is_checked());self.assertTrue(boxes.nth(2).is_checked(),'預設開放點心與節慶')
         p.locator('#points-grant-all').click();p.wait_for_timeout(300)
-        boxes.nth(1).uncheck();p.locator('#points-settings-save').click();p.wait_for_timeout(300)
+        boxes.nth(1).uncheck();boxes.nth(2).uncheck();p.locator('#points-settings-save').click();p.wait_for_timeout(300)
         self.assertGreaterEqual(p.locator('#points-students .points-ticket').count(),2,'全班都拿到券')
         p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
         self.assertTrue(p.locator('#points-avatar-draw .points-draw-button').is_disabled(),'沒有開放系列就不能抽')

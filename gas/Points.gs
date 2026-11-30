@@ -60,8 +60,8 @@ function pointTargets_(seats) {
   }).sort(function (a,b) { return a.seat - b.seat; });
 }
 // 頭貼系列的編號範圍須與 points/avatars.js 的 series 一致（tests/points_avatars_sim.js 會核對）。
-var POINT_AVATAR_SERIES = [{id:'classic',from:0,count:24},{id:'snack',from:24,count:14}];
-var POINT_DEFAULT_OPEN_SERIES = ['snack'];
+var POINT_AVATAR_SERIES = [{id:'classic',from:0,count:24},{id:'snack',from:24,count:14},{id:'festival',from:38,count:12}];
+var POINT_DEFAULT_OPEN_SERIES = ['snack','festival'];
 // 測驗達標抽獎券只算這個時間之後交卷的成績（避免一次發出舊成績的券）。
 var AVATAR_TICKET_SINCE = new Date('2026-11-18T00:00:00+08:00');
 // 2026-11-19 起抽獎券門檻提高：要達「+2 點分數再加 5 分」（預設 95，最高 100）。
@@ -90,9 +90,10 @@ function pointOpenSeries_(settings) {
   var list = settings && Array.isArray(settings.openSeries) ? settings.openSeries : POINT_DEFAULT_OPEN_SERIES;
   return POINT_AVATAR_SERIES.filter(function (x) { return list.indexOf(x.id) >= 0; });
 }
-function pointDrawPool_(settings) {
+// seriesId：學生選的主題；沒選（舊版頁面）就從所有開放系列抽。
+function pointDrawPool_(settings, seriesId) {
   var pool = [];
-  pointOpenSeries_(settings).forEach(function (x) { for (var i = 0; i < x.count; i++) pool.push(x.from + i); });
+  pointOpenSeries_(settings).forEach(function (x) { if (!seriesId || x.id === seriesId) for (var i = 0; i < x.count; i++) pool.push(x.from + i); });
   return pool;
 }
 // 單一學生的收藏：擁有清單、目前角色、可用抽獎券。已被復原的事件不算。
@@ -154,6 +155,10 @@ function pointBatch_(batch) {
       if (request.itemId === 'draw') {
         if (request.seats.length !== 1) pointError_('一次只能一位學生抽頭貼');
         request.label = '抽頭貼';
+        if (batch.series !== undefined && batch.series !== null && batch.series !== '') {
+          if (!POINT_AVATAR_SERIES.some(function (x) { return x.id === batch.series; })) pointError_('抽獎主題不正確');
+          request.series = batch.series;
+        }
       } else if (request.itemId.indexOf('equip:') === 0) {
         if (pointCollectionIndex_(request.itemId, 'equip') === null || request.seats.length !== 1) pointError_('換上頭貼資料不正確');
         request.label = '換上頭貼';
@@ -246,14 +251,26 @@ function pointBundle_(data) {
   var config = pointSettings_();
   return {events:data.events,settings:config.settings,revision:config.revision,serverTime:new Date().toISOString()};
 }
+// 最多每 20 秒讀一次；還沒到或讀取失敗回 null（不影響集點同步）。
+function pointFetchExternal_(cacheKey, read, label) {
+  var cache = CacheService.getScriptCache(), list;
+  if (cache.get(cacheKey)) return null;
+  try { list = read(); } catch (err) { console.warn(label + '讀取失敗：' + err.message); return null; }
+  cache.put(cacheKey, '1', 20);
+  return list;
+}
 function getPointBundle() {
+  // 外部來源（拍賣、測驗、數學關卡）在上鎖前先讀好，鎖只用在寫入，抽獎與加點才不用等。
+  var wins = pointFetchExternal_('auctionImportChecked', pointAuctionWins_, '拍賣得標');
+  var quiz = pointFetchExternal_('quizImportChecked', pointQuizAwards_, '測驗成績');
+  var scaffold = pointFetchExternal_('scaffoldImportChecked', pointScaffoldAwards_, '關卡完成名單');
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     var sheet = pointSheet_(), data = pointRead_(sheet);
     pointComplete_(sheet,data);
-    pointImportAuction_(sheet,data);
-    pointImportQuiz_(sheet,data);
-    pointImportScaffold_(sheet,data);
+    if (wins) pointImportAuction_(sheet,data,wins);
+    if (quiz) pointImportQuiz_(sheet,data,quiz);
+    if (scaffold) pointImportScaffold_(sheet,data,scaffold);
     return pointBundle_(data);
   } finally {
     try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
@@ -288,8 +305,8 @@ function pointCommitLocked_(sheet, data, request, device) {
     var config = pointSettings_().settings, collection = pointCollection_(data.events, config, request.seats[0].seat);
     if (request.itemId === 'draw') {
       if (collection.tickets < 1) pointError_('沒有抽獎券');
-      var pool = pointDrawPool_(config);
-      if (!pool.length) pointError_('老師尚未開放任何系列，無法抽頭貼');
+      var pool = pointDrawPool_(config, request.series);
+      if (!pool.length) pointError_(request.series ? '老師尚未開放這個主題，請選別的主題' : '老師尚未開放任何系列，無法抽頭貼');
       request.itemId = 'draw:' + pool[Math.floor(Math.random() * pool.length)];
     } else if (!collection.owned[pointCollectionIndex_(request.itemId, 'equip')]) pointError_('尚未擁有這個頭貼');
   }
@@ -401,12 +418,7 @@ function pointQuizAwards_() {
   });
   return out;
 }
-function pointImportQuiz_(sheet, data) {
-  var cache = CacheService.getScriptCache();
-  if (cache.get('quizImportChecked')) return;
-  var awards;
-  try { awards = pointQuizAwards_(); } catch (err) { console.warn('測驗成績讀取失敗：' + err.message); return; }
-  cache.put('quizImportChecked', '1', 20);
+function pointImportQuiz_(sheet, data, awards) {
   var done = {};
   data.manifests.forEach(function (m) { done[m.request.id] = true; });
   awards.forEach(function (a) {
@@ -446,12 +458,7 @@ function pointScaffoldAwards_() {
   return out;
 }
 // 中心連不上（如網路中斷）不影響集點同步；最多每 20 秒檢查一次，已匯入的編號靠 _manifest 去重。
-function pointImportScaffold_(sheet, data) {
-  var cache = CacheService.getScriptCache();
-  if (cache.get('scaffoldImportChecked')) return;
-  var awards;
-  try { awards = pointScaffoldAwards_(); } catch (err) { console.warn('關卡完成名單讀取失敗：' + err.message); return; }
-  cache.put('scaffoldImportChecked', '1', 20);
+function pointImportScaffold_(sheet, data, awards) {
   var done = {};
   data.manifests.forEach(function (m) { done[m.request.id] = true; });
   awards.forEach(function (a) {
@@ -463,12 +470,7 @@ function pointImportScaffold_(sheet, data) {
   });
 }
 // 讀拍賣表失敗不影響集點同步；最多每 20 秒檢查一次，已匯入的編號靠 _manifest 去重。
-function pointImportAuction_(sheet, data) {
-  var cache = CacheService.getScriptCache();
-  if (cache.get('auctionImportChecked')) return;
-  var wins;
-  try { wins = pointAuctionWins_(); } catch (err) { console.warn('拍賣得標讀取失敗：' + err.message); return; }
-  cache.put('auctionImportChecked', '1', 20);
+function pointImportAuction_(sheet, data, wins) {
   var done = {};
   data.manifests.forEach(function (m) { done[m.request.id] = true; });
   wins.forEach(function (w) {

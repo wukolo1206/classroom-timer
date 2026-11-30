@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three/three.module.min.js?v=3e690ac7d1';
 import { createWorld, STAGE_NAMES } from './world.js?v=22c4b0b85a';
 import { generateSlots, figureScale } from './layout.js?v=24350342a5';
-import { puffyFor, labelTexture } from './figures.js?v=84a4a7c24a';
+import { puffyFor, labelTexture } from './figures.js?v=8814880502';
 import { createProp, disposeProp } from './props.js?v=d606433c39';
 
 const $ = (id) => document.getElementById(id);

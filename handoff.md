@@ -1,3 +1,17 @@
+# 工作交接 — 2026-11-30（節慶精靈、選主題、抽獎加速；尚未部署）
+
+## 目前狀態
+- 程式完成，正式站仍 @71。50_點數拍賣系統 也有對應改動，尚未部署。
+## 本次驗證
+- points_backend_sim 41 組、points_avatars_sim、拍賣 points_link_sim 9 組、test_points 57 項通過；花園測試見 commit。真實後端的速度尚未量測。
+## 下次接續
+1. 部署順序：Pages（git push）→ 拍賣 GAS → 班級紀錄器 GAS；部署後到集點設定勾「台灣節慶精靈」。
+2. 課堂看抽獎等待是否縮短。
+## 注意事項
+- 新增系列要同改：avatars.js、Points.gs、garden/core.js 兩處上限、garden.html 與 preview 的 script、embed_points.py、拍賣 AVATAR_COUNT_408 與 embed_avatars.py。
+
+---
+
 # 工作交接 — 2026-11-24（GAS @71 扣抽獎券＋發扣券密碼）
 
 ## 目前狀態

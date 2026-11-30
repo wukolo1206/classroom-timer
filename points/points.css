@@ -35,7 +35,7 @@
 .points-modal .points-avatar-locked svg{filter:brightness(0) opacity(.25)}
 .points-avatar-draw{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border-radius:14px;background:#fff7e0;border:2px solid #f2d27a}
 .points-avatar-draw:empty{display:none}
-.points-draw-info{margin:0;flex:1 1 220px;font-weight:700;color:#6b4f00}
+.points-draw-info{margin:0;flex:1 1 100%;font-weight:700;color:#6b4f00}
 .points-draw-button{min-width:170px;font-size:1.1rem}
 .points-ticket{position:absolute;top:6px;right:6px;padding:1px 7px;border-radius:999px;background:#ffcf40;color:#5a3b00;font-size:.8rem;font-weight:800;box-shadow:0 1px 3px #0003}
 #points-settings-series{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}

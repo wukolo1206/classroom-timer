@@ -2,7 +2,7 @@
 // Production 3D garden controller: owns renderer, camera and loop; app.js pushes state via setState().
 import * as THREE from '../vendor/three/three.module.min.js?v=3e690ac7d1';
 import { createWorld } from './world.js?v=22c4b0b85a';
-import { Partners } from './partners.js?v=79d83b2810';
+import { Partners } from './partners.js?v=f88591b919';
 import { PerfMonitor } from './perf.js?v=f9fd4ce548';
 
 export function createGarden3D(container, options = {}) {

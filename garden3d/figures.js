@@ -4,8 +4,8 @@ import * as THREE from '../vendor/three/three.module.min.js?v=3e690ac7d1';
 const A = window.c408PointAvatars;
 
 export function avatarImageUrl(i) {
-  const snack = window.c408SnackAvatars;
-  if (i >= 24 && snack && snack.images[i - 24]) return snack.images[i - 24];
+  const picture = A.picture(i);
+  if (picture) return picture;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(A.svg(i));
 }
 // Texture whose transparent pixels carry the nearest edge colour (canvas can't keep colour under alpha 0),

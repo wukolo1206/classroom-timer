@@ -54,7 +54,7 @@ class Garden3D(unittest.TestCase):
           g.setState({ visible: [{ seat: 1, avatar: 25 }] });
           await until(() => g.debug().partners[1].avatar === 25 && g.debug().partners[1].ready);
           const b = g.debug().partners[1];
-          g.setState({ visible: Array.from({ length: 100 }, (_, i) => ({ seat: i + 1, avatar: i %% 38 })), rosterSize: 100 });
+          g.setState({ visible: Array.from({ length: 100 }, (_, i) => ({ seat: i + 1, avatar: i %% 50 })), rosterSize: 100 });
           const pts = Object.values(g.debug().partners); let md = 99;
           for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) md = Math.min(md, Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z));
           g.setState({ idle: true, visible: [] });

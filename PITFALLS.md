@@ -640,3 +640,8 @@ Claude 全域 `CLAUDE.md`、`/handoff` skill 本體 —— **沒有任何一個�
 **原因**：同一個 repo 有其他工具／視窗同時在改；20 分鐘前 `git status` 乾淨不代表 commit 當下乾淨，`-a` 會收進所有已追蹤檔案的修改。
 **解法**：確認內容與測試（36 項過）後，老師決定維持現狀，在 handoff 記錄。
 **未來避免**：一律 `git add <指定檔案>` 再 commit，不用 `-a`／`add -A`（收工流程的 add -A 也要先看 `git status` 確認每個檔案都是自己這次的改動）；commit 前再跑一次 `git status --short`。
+
+## index.html 內嵌的 points.js 比 points/points.js 新（2026-11-30）
+**症狀**：@71 扣券功能直接改在 index.html，若執行 embed_points.py 會整段被舊版蓋掉。
+**解法**：先比對內嵌區塊與原始檔，把差異收回 points/points.js 再嵌入。
+**未來避免**：集點程式只改 points/ 原始檔；跑 embed 前先比對。

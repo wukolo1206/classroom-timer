@@ -21,7 +21,7 @@
         if (!Array.isArray(list) || !list.length || list.length > 100) throw Error('沒有可用的班級夥伴');
         var seen = {};
         return list.map(function (r) {
-            if (!r || !Number.isInteger(r.seat) || r.seat < 1 || r.seat > 100 || seen[r.seat] || !Number.isInteger(r.avatar) || r.avatar < 0 || r.avatar > 37) throw Error('夥伴資料格式不正確');
+            if (!r || !Number.isInteger(r.seat) || r.seat < 1 || r.seat > 100 || seen[r.seat] || !Number.isInteger(r.avatar) || r.avatar < 0 || r.avatar > 49) throw Error('夥伴資料格式不正確');
             seen[r.seat] = true; return {seat:r.seat,avatar:r.avatar};
         }).sort(function (a,b) { return a.seat-b.seat; });
     }
@@ -34,7 +34,7 @@
         events.forEach(function (e) {
             if (e.type!=='score' || undone[e.batchId] || !Object.prototype.hasOwnProperty.call(map,e.seat)) return;
             var m = /^(avatar|draw|equip):(\d{1,2})$/.exec(e.itemId||''), n = m && Number(m[2]);
-            if (!m || n>=38 || (m[1]==='avatar' && n>=24)) return;
+            if (!m || n>=50 || (m[1]==='avatar' && n>=24)) return;
             if (m[1]==='draw') owned[e.seat][n] = true;
             else { if (m[1]==='avatar') owned[e.seat][n] = true; map[e.seat] = n; }
         });

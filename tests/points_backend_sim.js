@@ -108,11 +108,11 @@ test('reading legacy settings does not rewrite the stored property', () => {
   assert.equal(e.props.pointSettings,raw);
 });
 
-test('avatar settings allow index 37 (snack series) and reject 38', () => {
+test('avatar settings allow index 49 (festival series) and reject 50', () => {
   const e=env(), settings=JSON.parse(JSON.stringify(e.ctx.getPointBundle().settings));
-  settings.avatars['1']=37;
-  assert.equal(e.ctx.savePointSettings(settings,0).settings.avatars['1'],37);
-  settings.avatars['1']=38;
+  settings.avatars['1']=49;
+  assert.equal(e.ctx.savePointSettings(settings,0).settings.avatars['1'],49);
+  settings.avatars['1']=50;
   assert.throws(()=>e.ctx.savePointSettings(settings,1),/角色/);
 });
 
@@ -225,7 +225,7 @@ test('settings default, CAS, both signs, avatars, groups and bounded size', () =
   const s={items:[{id:'plus',label:'認真',delta:1},{id:'minus',label:'秩序',delta:-1}],avatars:{1:7},groups:[{id:'g1',name:'一組',seats:[1,2]}],muted:false};
   assert.equal(e.ctx.savePointSettings(s,0).revision,1);
   assert.throws(()=>e.ctx.savePointSettings(s,0),/衝突/);
-  [{...s,items:[s.items[0]]},{...s,avatars:{1:38}},{...s,groups:[...s.groups,{id:'g2',name:'二組',seats:[1]}]},{...s,muted:'yes'}].forEach(x=>assert.throws(()=>e.ctx.savePointSettings(x,1)));
+  [{...s,items:[s.items[0]]},{...s,avatars:{1:50}},{...s,groups:[...s.groups,{id:'g2',name:'二組',seats:[1]}]},{...s,muted:'yes'}].forEach(x=>assert.throws(()=>e.ctx.savePointSettings(x,1)));
   assert.equal(e.ctx.getPointBundle().revision,1);
 });
 test('formula text is escaped in sheet and round trips', () => {
@@ -267,7 +267,7 @@ test('draw needs a ticket, picks server-side from the open series, costs no poin
   assert.equal(collection(e).tickets,2);
   let out=e.ctx.commitPointBatch(draw('d1'));
   const ev=out.events.find(x=>x.batchId==='d1');
-  assert.match(ev.itemId,/^draw:(2[4-9]|3[0-7])$/,'default open series is snack 24-37'); assert.equal(ev.delta,0);
+  assert.match(ev.itemId,/^draw:(2[4-9]|3\d|4\d)$/,'default open series is snack+festival 24-49'); assert.equal(ev.delta,0);
   assert.equal(total(out,1),0);
   const again=e.ctx.commitPointBatch(draw('d1'));
   assert.equal(again.events.filter(x=>x.batchId==='d1').length,1,'retry does not draw again');
@@ -381,6 +381,18 @@ test('anti-grinding: after QUIZ_NEW_RULE_SINCE a quiz whose 新題數 (col L) is
   assert.deepEqual(out.events.filter(x=>x.itemId==='quiz_award').map(x=>[x.seat,x.delta]),[[1,2],[2,1],[3,2],[5,1]],'9/20 and 0/20 new are skipped; 10/20 passes; blank passes');
   assert.deepEqual(out.events.filter(x=>x.itemId==='ticket:1').map(x=>x.seat),[1,2,3,5]);
   assert.equal(e.ctx.pointQuizEnoughNew_(10,20),true); assert.equal(e.ctx.pointQuizEnoughNew_(9,20),false); assert.equal(e.ctx.pointQuizEnoughNew_('',20),true);
+});
+test('student picks the series to draw; closed or unknown series refused; ticket kept; retry does not redraw', () => {
+  const e=env(); e.ctx.commitPointBatch(grant('g1',20));
+  for(const [series,lo,hi] of [['snack',24,37],['festival',38,49]]) for(let i=0;i<8;i++){
+    const b={...draw('d-'+series+i),series}, pick=o=>o.events.find(x=>x.batchId===b.id).itemId, first=pick(e.ctx.commitPointBatch(b)), n=Number(first.slice(5));
+    assert.ok(n>=lo&&n<=hi,series+' gave '+n); assert.equal(pick(e.ctx.commitPointBatch(b)),first,'retry keeps result');
+  }
+  assert.equal(collection(e).tickets,4);
+  assert.throws(()=>e.ctx.commitPointBatch({...draw('x1'),series:'classic'}),/尚未開放這個主題/);
+  assert.throws(()=>e.ctx.commitPointBatch({...draw('x2'),series:'nope'}),/主題不正確/);
+  assert.throws(()=>e.ctx.commitPointBatch({...draw('d-snack0'),series:'festival'}),/衝突/);
+  assert.equal(collection(e).tickets,4);
 });
 test('open series controls the pool; empty pool refuses; reserved ids and bad series are rejected', () => {
   const e=env(); e.ctx.commitPointBatch(grant('g1',3));
