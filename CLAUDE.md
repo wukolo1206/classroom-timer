@@ -2,9 +2,9 @@
 project: 班級紀錄器
 category: 學科工具集
 status: 維護中
-version: "GAS @71／全校版 v1.33／3D 花園第六期（408 預設 3D）"
+version: "GAS @72／全校版 v1.33／3D 花園第六期（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
-next_action: "部署節慶精靈＋選主題＋抽獎加速（Pages→拍賣→GAS），再到設定勾選節慶精靈"
+next_action: "課堂觀察節慶精靈選主題與抽獎等待時間；仍慢再減少後端整表讀取"
 updated: 2026-11-30
 ---
 
