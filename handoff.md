@@ -1,11 +1,12 @@
-# 工作交接 — 2026-11-30（節慶精靈、選主題、抽獎加速；GAS @74、拍賣 @68（主題改名「台灣常見節慶」）、Pages 9a27798 已上線）
+# 工作交接 — 2026-11-30（節慶精靈、選主題、抽獎加速；GAS @75、拍賣 @68（主題改名「台灣常見節慶」）、Pages 9a27798 已上線）
 
 ## 目前狀態
 - 三邊都已上線，網址不變。雲端設定沒存過開放系列，節慶精靈依預設已開放。
 ## 本次驗證
-- points_backend_sim 41 組、points_avatars_sim、拍賣 points_link_sim 9 組、test_points 57 項通過；花園測試見 commit。花園 75 項通過；線上開啟無錯誤。實測：單純讀取約 2.3～3.4 秒，同步 3.5～9.8 秒（事件 2985 筆，整張讀取）。未在正式站實際抽獎。
+- @75：points_backend_sim 44 組、花園畫面 60 項、座位集點 3 項通過；test_points 59 項逐項皆通過過，但整套連跑會隨機有 0～4 項開頁逾時（改版前的程式也會，固定等待 200ms 太短）
+- @72：points_backend_sim 41 組、points_avatars_sim、拍賣 points_link_sim 9 組、test_points 57 項通過；花園測試見 commit。花園 75 項通過；線上開啟無錯誤。實測：單純讀取約 2.3～3.4 秒，同步 3.5～9.8 秒（事件 2985 筆，整張讀取）。未在正式站實際抽獎。
 ## 下次接續
-1. 課堂確認抽獎等待縮短（@74 快速通道：drawPointAvatar＋免鎖同步）。
+1. 課堂確認抽獎即時揭曉（@75）；大屏要先重新整理。
 ## 注意事項
 - 新增系列要同改：avatars.js、Points.gs、garden/core.js 兩處上限、garden.html 與 preview 的 script、embed_points.py、拍賣 AVATAR_COUNT_408 與 embed_avatars.py。
 

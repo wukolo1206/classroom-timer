@@ -394,6 +394,22 @@ test('student picks the series to draw; closed or unknown series refused; ticket
   assert.throws(()=>e.ctx.commitPointBatch({...draw('d-snack0'),series:'festival'}),/衝突/);
   assert.equal(collection(e).tickets,4);
 });
+test('instant draw: screen-picked draw:N needs a ticket and an open series, idempotent, cannot carry points', () => {
+  const e=env(), pick=(id,n,extra={})=>({...draw(id),itemId:'draw:'+n,...extra});
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i0',40)),/沒有抽獎券/);
+  e.ctx.commitPointBatch({...draw('tk'),itemId:'ticket:2'});
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i1',3)),/尚未開放/);
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i2',50)),/不正確/);
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i3',40,{delta:5})),/分值須為 0/);
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i4',40,{seats:score('x',1,[1,2]).seats})),/不正確/);
+  e.ctx.commitPointBatch(pick('i5',40));
+  const out=e.ctx.commitPointBatch(pick('i5',40));
+  assert.equal(out.events.filter(x=>x.batchId==='i5').map(x=>x.itemId).join(),'draw:40');
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i5',41)),/衝突/);
+  e.ctx.commitPointBatch(pick('i6',41));
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i7',42)),/沒有抽獎券/);
+  assert.equal(total(e.ctx.getPointBundle(),1),0);
+});
 test('fast draw: same ledger rows as normal commit, returns only its event, retry keeps result, ticket enforced', () => {
   const e=env(); e.ctx.commitPointBatch(grant('g1',2)); e.ctx.commitPointBatch(score('s1',3));
   const b={...draw('f1'),series:'festival'}, out=e.ctx.drawPointAvatar(b);

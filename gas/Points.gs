@@ -148,8 +148,8 @@ function pointBatch_(batch) {
       if (typeof batch.delta !== 'number' || !Number.isInteger(batch.delta) || batch.delta >= 0 || batch.delta < -1000000) pointError_('拍賣扣點須為 1 到 1000000 的正整數');
       request.delta = batch.delta;
       request.label = '拍賣扣點';
-    } else if (request.itemId === 'draw' || /^(equip|ticket|ticketoff):\d{1,2}$/.test(request.itemId)) {
-      // 抽頭貼／換上／發券不動點數：分值固定 0。抽到哪一款由後端在鎖內決定，結果寫回 draw:N。
+    } else if (request.itemId === 'draw' || /^(draw|equip|ticket|ticketoff):\d{1,2}$/.test(request.itemId)) {
+      // 抽頭貼／換上／發券不動點數：分值固定 0。draw:N＝大屏已抽定（後端只檢查券與開放主題）；draw＝舊頁面，由後端抽。
       if (batch.delta !== 0) pointError_('抽頭貼、換上與發券的分值須為 0');
       request.delta = 0;
       if (request.itemId === 'draw') {
@@ -159,6 +159,9 @@ function pointBatch_(batch) {
           if (!POINT_AVATAR_SERIES.some(function (x) { return x.id === batch.series; })) pointError_('抽獎主題不正確');
           request.series = batch.series;
         }
+      } else if (request.itemId.indexOf('draw:') === 0) {
+        if (pointCollectionIndex_(request.itemId, 'draw') === null || request.seats.length !== 1) pointError_('抽頭貼資料不正確');
+        request.label = '抽頭貼';
       } else if (request.itemId.indexOf('equip:') === 0) {
         if (pointCollectionIndex_(request.itemId, 'equip') === null || request.seats.length !== 1) pointError_('換上頭貼資料不正確');
         request.label = '換上頭貼';
@@ -359,13 +362,14 @@ function pointCommitLocked_(sheet, data, request, device) {
     targets = originals.map(function (e) { return {seat:e.seat,name:e.name}; });
   } else targets = request.seats;
   data.events.forEach(function (e) { totals[e.seat] = (totals[e.seat] || 0) + e.delta; });
-  if (request.type === 'score' && (request.itemId === 'draw' || pointCollectionIndex_(request.itemId, 'equip') !== null)) {
+  if (request.type === 'score' && (/^draw(:|$)/.test(request.itemId) || pointCollectionIndex_(request.itemId, 'equip') !== null)) {
     var config = pointSettings_().settings, collection = pointCollection_(data.events, config, request.seats[0].seat);
-    if (request.itemId === 'draw') {
+    if (/^draw(:|$)/.test(request.itemId)) {
       if (collection.tickets < 1) pointError_('沒有抽獎券');
       var pool = pointDrawPool_(config, request.series);
       if (!pool.length) pointError_(request.series ? '老師尚未開放這個主題，請選別的主題' : '老師尚未開放任何系列，無法抽頭貼');
-      request.itemId = 'draw:' + pool[Math.floor(Math.random() * pool.length)];
+      if (request.itemId === 'draw') request.itemId = 'draw:' + pool[Math.floor(Math.random() * pool.length)];
+      else if (pool.indexOf(pointCollectionIndex_(request.itemId, 'draw')) < 0) pointError_('老師尚未開放這個主題，請選別的主題');
     } else if (!collection.owned[pointCollectionIndex_(request.itemId, 'equip')]) pointError_('尚未擁有這個頭貼');
   }
   if (request.type === 'score' && /^ticketoff:\d{1,2}$/.test(request.itemId)) {

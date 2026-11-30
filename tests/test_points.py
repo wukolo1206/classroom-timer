@@ -18,10 +18,9 @@ MOCK = r"""
  commitPointBatch:b=>{
    if(sessionStorage.getItem('__pointsFail')) throw Error('模擬離線');
    const c=load();
-   if(b.itemId==='draw'&&!c.events.some(e=>e.batchId===b.id)){
+   if(/^draw:/.test(b.itemId||'')&&!c.events.some(e=>e.batchId===b.id)){
      const mine=c.events.filter(e=>e.seat===b.seats[0].seat),tk=mine.filter(e=>/^ticket:/.test(e.itemId)).reduce((n,e)=>n+Number(e.itemId.slice(7)),0)-mine.filter(e=>/^draw:/.test(e.itemId)).length;
      if(tk<1)throw Error('永久：沒有抽獎券');
-     sessionStorage.setItem('__lastDrawSeries',b.series||'');b=Object.assign({},b,{itemId:'draw:'+(b.series==='festival'?38+Math.floor(Math.random()*12):24+Math.floor(Math.random()*14))});
    }
    if(/^equip:/.test(b.itemId||'')&&sessionStorage.getItem('__pointsEquipReject'))throw Error('永久：尚未擁有這個頭貼');
    let id=b.id,seats=b.seats,delta=b.delta,label=b.label;
@@ -275,28 +274,42 @@ class Points(unittest.TestCase):
             p.wait_for_selector('#points-avatar-preview button',timeout=6000)
             owned=p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').evaluate_all('ns=>ns.map(n=>Number(n.dataset.avatar))')
             self.assertTrue(any(38<=n<=49 for n in owned),owned)
-            if gas:self.assertEqual(p.evaluate("sessionStorage.getItem('__lastDrawSeries')"),'festival')
-    def test_draw_does_not_wait_for_slow_pull_and_survives_stale_bundle(self):
+    def test_draw_reveals_without_waiting_for_cloud(self):
         p=self.open(gas=True);self.grant(p);p.wait_for_timeout(300)
-        # 同步讀到的是抽獎前的舊資料，而且 3 秒後才回來
+        # 同步 3 秒後才回來，抽獎送出也要 3 秒：揭曉都不等
         p.evaluate("""()=>{const old=sessionStorage.getItem('__points_cloud'),real=google.script.run;
           const wrap=(ok,bad)=>new Proxy({}, {get(_,n){if(n==='withSuccessHandler')return f=>wrap(f,bad);if(n==='withFailureHandler')return f=>wrap(ok,f);
             return (...a)=>n==='getPointBundle'?setTimeout(()=>ok(JSON.parse(old)),3000):real.withSuccessHandler(ok).withFailureHandler(bad)[n](...a);}});
           window.google={script:{get run(){return wrap();}}};}""")
+        p.evaluate("sessionStorage.setItem('__pointsDelay','3000')")
         p.locator('#points-refresh').click()
         p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
         p.locator('.points-draw-button').first.click()
-        p.wait_for_selector('#points-avatar-preview button',timeout=2000)
-        p.wait_for_timeout(3500)
+        p.wait_for_selector('#points-avatar-preview button',timeout=2400)
+        self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('__points_cloud')).events.filter(e=>/^draw:/.test(e.itemId)).length"),0,'此時雲端還沒收到')
+        p.wait_for_timeout(6800)
+        self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('__points_cloud')).events.filter(e=>/^draw:/.test(e.itemId)).length"),1)
         self.assertEqual(p.locator('[data-point-seat="1"] .points-ticket').count(),0,'舊資料回來後券不能跳回去')
         self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').count(),2)
-    def test_draw_failure_stops_spin_and_keeps_ticket(self):
-        p=self.open(gas=True);self.grant(p)
+    def test_offline_draw_is_kept_not_redrawn_after_reload_and_sent_once(self):
+        p=self.open(gas=True);self.grant(p);p.evaluate("sessionStorage.setItem('__pointsFail','1')");self.draw(p)
+        item="JSON.parse(localStorage.getItem('c408_points_cloud/state')).pending.map(b=>b.itemId).join()"
+        first=p.evaluate(item);self.assertRegex(first,r'^draw:\d+$')
+        p.reload();p.locator('#tab-points-btn').click();p.wait_for_timeout(400)
+        self.assertEqual(p.evaluate(item),first,'重新整理不會重抽')
+        self.assertEqual(p.locator('[data-point-seat="1"] .points-ticket').count(),0,'券已用掉')
+        p.evaluate("sessionStorage.removeItem('__pointsFail')");p.locator('#points-refresh').click();p.wait_for_timeout(500)
+        self.assertEqual(p.evaluate(item),'')
+        self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('__points_cloud')).events.filter(e=>/^draw:/.test(e.itemId)).map(e=>e.itemId).join()"),first)
+    def test_rejected_draw_is_withdrawn_and_announced(self):
+        p=self.open(gas=True);self.grant(p);p.wait_for_timeout(300)
         p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
-        p.evaluate("sessionStorage.setItem('__pointsFail','1')")
-        p.locator('.points-draw-button').first.click();p.wait_for_timeout(900)
-        self.assertIn('沒有抽成功',p.locator('#points-avatar-preview').inner_text())
-        self.assertTrue(p.locator('.points-draw-button').first.is_enabled())
+        # 另一台把這張券用掉了
+        p.evaluate("""()=>{const c=JSON.parse(sessionStorage.getItem('__points_cloud'));c.events.push({id:'other:1',batchId:'other',time:'2026-10-12T01:00:00Z',seat:1,name:c.events[0].name,itemId:'draw:30',label:'抽頭貼',delta:0,type:'score',originalBatchId:'',device:'B'});sessionStorage.setItem('__points_cloud',JSON.stringify(c));sessionStorage.setItem('__pointsDelay','2500');}""")
+        p.locator('.points-draw-button').first.click();p.wait_for_selector('#points-avatar-preview button',timeout=2400)
+        p.wait_for_timeout(3500)
+        self.assertIn('沒有抽獎券',p.locator('#points-avatar-preview').inner_text())
+        self.assertEqual(p.evaluate("JSON.parse(localStorage.getItem('c408_points_cloud/state')).pending.length"),0)
     def test_take_back_ticket_needs_password_once_per_tab(self):
         for gas in [False,True]:
             p=self.open(gas=gas)

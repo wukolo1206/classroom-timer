@@ -31,9 +31,6 @@
             r[name].apply(r,args);
         });
     }
-    // 抽獎不排隊；抽獎前就發出的讀取可能較舊，回來時補上剛抽到的紀錄，避免券數跳回去。
-    var drawnEvents=[];
-    function withDraws(bundle){var have={};bundle.events.forEach(function(e){have[e.id]=true;});drawnEvents.forEach(function(e){if(!have[e.id])bundle.events.push(e);});return bundle;}
     function serial(fn) {
         chain = chain.then(async function(){ busy++; status(); try { await fn(); } catch (e) { lastError=e.message || String(e); message(lastError + '。操作已保留；請檢查連線後按「重新同步」。若持續失敗請保留此畫面並聯絡管理者。',true); } finally { busy--; status(); } });
         return chain;
@@ -139,8 +136,8 @@
     }
     function reconcileUndo(next){var undone={};next.bundle.events.forEach(function(e){if(e.type==='undo')undone[e.originalBatchId]=true;});next.undoStack=next.undoStack.filter(function(batchId){return !undone[batchId];});next.lastUndo=next.undoStack.length?next.undoStack[next.undoStack.length-1]:null;}
     function enqueue(b){var next=copy(state);if(cloud)next.pending.push(b);else localApply(next,b);if(b.type==='score')next.undoStack.push(b.id);else if(b.type==='undo')next.undoStack=next.undoStack.filter(function(batchId){return batchId!==b.originalBatchId;});else next.undoStack=[];reconcileUndo(next);if(!store(next))return false;lastError='';notice='';message('');render();if(cloud)sync(false);return true;}
-    async function flush(){while(state.pending.length){var b=state.pending[0], bundle;try{bundle=await rpc('commitPointBatch',[b]);}catch(e){var text=e&&e.message||String(e);if(String(b.id).indexOf('seatpd_')===0&&/批次編號內容衝突/.test(text)){var same=copy(state);same.pending.shift();same.undoStack=same.undoStack.filter(function(x){return x!==b.id;});reconcileUndo(same);if(!store(same))throw e;render();continue;}if(!((avatarIndex(b.itemId)!==null&&/換角色已改為/.test(text))||(/^equip:/.test(b.itemId||'')&&/尚未擁有/.test(text))))throw e;var dropped=copy(state);dropped.pending.shift();dropped.undoStack=dropped.undoStack.filter(function(x){return x!==b.id;});reconcileUndo(dropped);if(!store(dropped))throw e;render();notice='頭貼操作沒有完成：'+text.replace(/^(Error:\s*)?永久：/,'')+'。角色與點數維持原樣。';message(notice);continue;}var next=copy(state);next.bundle=withDraws(bundle);next.pending.shift();reconcileUndo(next);if(!store(next))throw Error('雲端可能已接受操作，但本機儲存失敗。待送編號已保留，請恢復儲存後重新同步');render();} }
-    function sync(pull){if(!cloud)return;return serial(async function(){await flush();var before=null;if(pull){before={};state.bundle.events.forEach(function(e){before[e.id]=true;});var bundle=await rpc('getPointBundle',[]);var next=copy(state);next.bundle=withDraws(bundle);reconcileUndo(next);if(!store(next))throw Error('同步資料無法儲存');}lastError='';lastSync=new Date().toLocaleTimeString();message(notice);render();if(before)announceArrivals(before,state.bundle.events);});}
+    async function flush(){while(state.pending.length){var b=state.pending[0], bundle;try{bundle=await rpc('commitPointBatch',[b]);}catch(e){var text=e&&e.message||String(e);if(String(b.id).indexOf('seatpd_')===0&&/批次編號內容衝突/.test(text)){var same=copy(state);same.pending.shift();same.undoStack=same.undoStack.filter(function(x){return x!==b.id;});reconcileUndo(same);if(!store(same))throw e;render();continue;}if(!((avatarIndex(b.itemId)!==null&&/換角色已改為/.test(text))||(/^equip:/.test(b.itemId||'')&&/尚未擁有/.test(text))||(/^draw:/.test(b.itemId||'')&&/沒有抽獎券|尚未開放/.test(text))))throw e;var dropped=copy(state);dropped.pending.shift();dropped.undoStack=dropped.undoStack.filter(function(x){return x!==b.id;});reconcileUndo(dropped);if(!store(dropped))throw e;render();notice='頭貼操作沒有完成：'+text.replace(/^(Error:\s*)?永久：/,'')+'。角色與點數維持原樣。';message(notice);if(!el('points-avatar-modal').hidden&&avatarTarget!==null){renderAvatarGallery(avatarTarget);if(/^draw:/.test(b.itemId))el('points-avatar-preview').textContent=notice;}continue;}var next=copy(state);next.bundle=bundle;next.pending.shift();reconcileUndo(next);if(!store(next))throw Error('雲端可能已接受操作，但本機儲存失敗。待送編號已保留，請恢復儲存後重新同步');render();} }
+    function sync(pull){if(!cloud)return;return serial(async function(){await flush();var before=null;if(pull){before={};state.bundle.events.forEach(function(e){before[e.id]=true;});var bundle=await rpc('getPointBundle',[]);var next=copy(state);next.bundle=bundle;reconcileUndo(next);if(!store(next))throw Error('同步資料無法儲存');}lastError='';lastSync=new Date().toLocaleTimeString();message(notice);render();if(before)announceArrivals(before,state.bundle.events);});}
     function undo(){if(state.pending.length){message('請先完成待同步操作。');return;}if(!state.lastUndo)return;enqueue({id:'undo:'+state.lastUndo,type:'undo',originalBatchId:state.lastUndo,device:state.device,time:new Date().toISOString()});}
     function reset(){if(state.pending.length){message('請先完成待同步操作。');return;}var list=selected.length?selected.slice():seats();if(!window.confirm('確定將'+(selected.length?'選取的 '+list.length+' 位学生':'全班')+'點數歸零？歷史紀錄會保留。'))return;enqueue({id:id(),type:'reset',seats:targets(list),device:state.device,time:new Date().toISOString()});}
     function history(){var box=el('points-history-student');box.textContent='';var option=document.createElement('option');option.value='';option.textContent='全班';box.appendChild(option);seats().forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n+' '+roster[n][0];box.appendChild(o);});renderHistory();modal('points-history-modal',true);}
@@ -155,7 +152,7 @@
         return serial(async function(){
             if(!el('points-settings-modal').hidden)return;
             await flush();
-            var bundle=await rpc('getPointBundle',[]),next=copy(state);next.bundle=withDraws(bundle);reconcileUndo(next);
+            var bundle=await rpc('getPointBundle',[]),next=copy(state);next.bundle=bundle;reconcileUndo(next);
             if(!store(next))throw Error('最新設定無法儲存，請重新同步');
             lastError='';render();openSettings();
         });
@@ -210,44 +207,27 @@
         if(!enqueue(b)){preview.textContent=el('points-message').textContent||'本機儲存失敗，頭貼沒有更換。';return false;}
         return true;
     }
-    // 抽頭貼：不花點數，用一張券。雲端版由後端在鎖內抽籤並把結果寫進紀錄（重送不會重抽）；本機版在這裡抽。
+    // 抽頭貼：不花點數，用一張券。結果先抽定並存進待送佇列才揭曉（重新整理不會重抽），背景再送後端檢查券與開放主題。
     var drawing=false;
     function drawAvatar(seat,seriesId){
         if(drawing)return;var before=collections()[seat];if(before.tickets<1)return;
-        drawing=true;renderDrawBox(seat,before);
-        var b={id:id(),type:'score',seats:targets([seat]),itemId:'draw',series:seriesId,label:'抽頭貼',delta:0,device:state.device,time:new Date().toISOString()};
-        var reveal=startReveal(seat,before);
-        function fail(text){reveal.stop();drawing=false;var pv=el('points-avatar-preview');pv.textContent=text;renderAvatarGallery(seat);}
-        if(!cloud){
-            var pool=drawPool(seriesId);delete b.series;if(!pool.length){fail('老師尚未開放這個主題。');return;}
-            b.itemId='draw:'+pool[Math.floor(Math.random()*pool.length)];
-            if(!enqueue(b)){fail(el('points-message').textContent||'本機儲存失敗，這次沒有抽。');return;}
-            reveal.show(Number(b.itemId.slice(5)));return;
-        }
-        async function run(){
-            try{
-                var result=await rpc('drawPointAvatar',[b]),next=copy(state);drawnEvents=drawnEvents.concat(result.events).slice(-40);withDraws(next.bundle);next.undoStack.push(b.id);reconcileUndo(next);
-                if(!store(next))throw Error('抽獎結果已寫入雲端，但本機儲存失敗，請重新同步');
-                var ev=result.events.filter(function(e){return e.batchId===b.id&&e.seat===seat;})[0],idx=ev&&collectionIndex(ev.itemId,'draw');
-                if(idx===null||idx===undefined)throw Error('抽獎結果讀取失敗，請重新同步');
-                render();reveal.show(idx);
-            }catch(e){fail('這次沒有抽成功：'+String(e&&e.message||e).replace(/^(Error:\s*)?永久：/,''));}
-        }
-        // 有待送操作（例如剛發的券）要先送完；否則直接抽，不等進行中的同步。之後的操作排在抽獎後面。
-        if(state.pending.length)serial(async function(){try{await flush();}catch(e){fail('這次沒有抽成功：'+String(e&&e.message||e).replace(/^(Error:\s*)?永久：/,''));throw e;}await run();});
-        else{var mine=run(),earlier=chain;chain=mine.then(function(){return earlier;});}
+        var pool=drawPool(seriesId),pv=el('points-avatar-preview');if(!pool.length){pv.textContent='老師尚未開放這個主題。';return;}
+        var idx=pool[Math.floor(Math.random()*pool.length)],b={id:id(),type:'score',seats:targets([seat]),itemId:'draw:'+idx,label:'抽頭貼',delta:0,device:state.device,time:new Date().toISOString()};
+        drawing=true;
+        if(!enqueue(b)){drawing=false;pv.textContent=el('points-message').textContent||'本機儲存失敗，這次沒有抽。';renderAvatarGallery(seat);return;}
+        renderDrawBox(seat,collections()[seat]);startReveal(seat,before,b.id).show(idx);
     }
-    // 等結果時只有一個禮物盒輕輕搖，結果一到就揭曉。
-    function startReveal(seat,before){
+    // 禮物盒輕搖半秒就揭曉。
+    function startReveal(seat,before,batchId){
         var lib=window.c408PointAvatars,preview=el('points-avatar-preview'),began=Date.now();
         preview.innerHTML='<span class="points-draw-gift" aria-hidden="true">🎁</span><strong>開獎中…</strong>';
         function finish(idx){
-            drawing=false;preview.textContent='';preview.innerHTML=avatar(idx);
+            drawing=false;if(avatarTarget!==seat){renderAvatarGallery(avatarTarget);return;}if(!allEvents().some(function(e){return e.batchId===batchId;})){renderAvatarGallery(seat);return;}preview.textContent='';preview.innerHTML=avatar(idx);
             var text=document.createElement('strong');text.textContent=(before.owned[idx]?'又抽到：':'新夥伴！')+lib.labels[idx]+(before.owned[idx]?'（已經有囉）':'');preview.appendChild(text);
             if(collections()[seat].current!==idx){preview.appendChild(button('換上這個頭貼',function(){if(equipAvatar(seat,idx))modal('points-avatar-modal',false);},'points-primary'));}
             playSound(1,'sparkle');renderAvatarGallery(seat);
         }
-        return {show:function(idx){setTimeout(function(){finish(idx);},Math.max(0,500-(Date.now()-began)));},stop:function(){}};
+        return {show:function(idx){setTimeout(function(){finish(idx);},Math.max(0,500-(Date.now()-began)));}};
     }
     function validatedDraft(){var s=copy(settingsDraft),seen={};s.muted=el('points-settings-muted').checked;s.sound=el('points-settings-sound').value;if(s.avatarCost===undefined)s.avatarCost=5;s.openSeries=Array.isArray(s.openSeries)?s.openSeries:['snack','festival'];if(!s.items.length||s.items.length>40)throw Error('請保留 1～40 個項目。');s.items.forEach(function(i){i.label=i.label.trim();if(!i.label||!Number.isInteger(i.delta)||!i.delta||Math.abs(i.delta)>100)throw Error('項目名稱不可空白，分值須為 −100～100 的非零整數。');});if(!s.items.some(function(i){return i.delta>0;})||!s.items.some(function(i){return i.delta<0;}))throw Error('必須保留至少一個加點與扣點項目。');if(s.groups.length>16)throw Error('小組最多 16 組。');s.groups.forEach(function(g){g.name=g.name.trim();if(!g.name)throw Error('小組名稱不可空白。');if(g.seatsText!==undefined){var raw=g.seatsText.trim();g.seats=raw?raw.split(/[\s,，、]+/).map(Number):[];delete g.seatsText;}g.seats.forEach(function(n){if(!Number.isInteger(n)||!roster[n])throw Error('小組成員須填有效座號。');if(seen[n])throw Error(n+' 號重複加入小組，每位學生最多一組。');seen[n]=true;});});return s;}
     function settingsNotice(text,error){el('points-settings-message').textContent=text;var notice=el('points-settings-feedback');notice.textContent=text;notice.classList.toggle('points-save-error',!!error);if(text&&!el('points-settings-modal').hidden)notice.scrollIntoView({block:'nearest'});}
