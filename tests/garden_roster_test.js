@@ -10,11 +10,11 @@ function setup(events, base, missing, wrongHeaders) {
  const ctx=vm.createContext({console,JSON,Date,Number,Object,Array,String,Math,Error,POINT_HEADERS:headers,POINT_SHEET_NAME:'班級集點紀錄',POINT_SPREADSHEET_ID:'TEST',POINT_ROSTER:[[1,'Do not export'],[3,'Secret']],
  SpreadsheetApp:{getActiveSpreadsheet:()=>book,openById:()=>book,flush:()=>{throw Error('flush forbidden');}},
  LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{unlocked=true;}})},
- pointRead_:()=>({events,manifests:[]}),pointSettings_:()=>({settings:{avatars:base||{}}}),
+ pointReadLight_:()=>({events,manifests:[]}),pointSettings_:()=>({settings:{avatars:base||{}}}),
  pointComplete_:()=>{throw Error('completion forbidden');},getPointBundle:()=>{throw Error('import forbidden');}
  });
  // GardenRoster.gs now reuses pointCollection_ from Points.gs; load it, then restore the isolated stubs.
- const stubs={POINT_HEADERS:ctx.POINT_HEADERS,POINT_SHEET_NAME:ctx.POINT_SHEET_NAME,POINT_SPREADSHEET_ID:ctx.POINT_SPREADSHEET_ID,POINT_ROSTER:ctx.POINT_ROSTER,pointRead_:ctx.pointRead_,pointSettings_:ctx.pointSettings_,pointComplete_:ctx.pointComplete_,getPointBundle:ctx.getPointBundle};
+ const stubs={POINT_HEADERS:ctx.POINT_HEADERS,POINT_SHEET_NAME:ctx.POINT_SHEET_NAME,POINT_SPREADSHEET_ID:ctx.POINT_SPREADSHEET_ID,POINT_ROSTER:ctx.POINT_ROSTER,pointReadLight_:ctx.pointReadLight_,pointSettings_:ctx.pointSettings_,pointComplete_:ctx.pointComplete_,getPointBundle:ctx.getPointBundle};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../gas/Points.gs'),'utf8'),ctx);Object.assign(ctx,stubs);
  vm.runInContext(fs.readFileSync(file,'utf8'),ctx);return {ctx,check:()=>{assert.equal(writes,0);assert.equal(unlocked,true);}};
 }

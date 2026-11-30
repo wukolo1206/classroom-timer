@@ -134,7 +134,7 @@ test('sheet RPCs flush while held before release, including partial exceptions',
   e.ctx.commitPointBatch(score('flush-partial'));
   assert.deepEqual(e.lockTrace,['acquire','flush','release']);
   e.failFlush(true); e.lockTrace.length=0;
-  assert.throws(()=>e.ctx.getPointBundle(),/flush failure/);
+  assert.throws(()=>e.ctx.commitPointBatch(score('flush-partial')),/flush failure/);
   assert.deepEqual(e.lockTrace,['acquire','flush','release']);
   e.failFlush(false); assert.equal(e.ctx.getPointBundle().events.length,2);
 });
@@ -393,6 +393,25 @@ test('student picks the series to draw; closed or unknown series refused; ticket
   assert.throws(()=>e.ctx.commitPointBatch({...draw('x2'),series:'nope'}),/主題不正確/);
   assert.throws(()=>e.ctx.commitPointBatch({...draw('d-snack0'),series:'festival'}),/衝突/);
   assert.equal(collection(e).tickets,4);
+});
+test('fast draw: same ledger rows as normal commit, returns only its event, retry keeps result, ticket enforced', () => {
+  const e=env(); e.ctx.commitPointBatch(grant('g1',2)); e.ctx.commitPointBatch(score('s1',3));
+  const b={...draw('f1'),series:'festival'}, out=e.ctx.drawPointAvatar(b);
+  assert.equal(out.events.length,1); assert.match(out.events[0].itemId,/^draw:(3[89]|4\d)$/);
+  assert.deepEqual(JSON.stringify(e.ctx.drawPointAvatar(b).events),JSON.stringify(out.events));
+  assert.throws(()=>e.ctx.drawPointAvatar({...b,series:'snack'}),/衝突/);
+  const full=e.ctx.getPointBundle(); assert.equal(full.events.filter(x=>x.batchId==='f1').length,1);
+  assert.equal(JSON.stringify(full.events.find(x=>x.batchId==='f1')),JSON.stringify(out.events[0]));
+  assert.equal(total(full,1),3); assert.equal(collection(e).tickets,1);
+  e.ctx.drawPointAvatar(draw('f2')); assert.throws(()=>e.ctx.drawPointAvatar(draw('f3')),/沒有抽獎券/);
+  e.ctx.commitPointBatch({type:'undo',originalBatchId:'f2',device:'A'}); assert.equal(collection(e).tickets,1);
+  assert.throws(()=>e.ctx.drawPointAvatar(score('zz',1)),/不正確/);
+});
+test('read-only sync takes no lock; a partial batch falls back to locked recovery', () => {
+  const e=env(); e.ctx.commitPointBatch(score('a')); e.ctx.getPointBundle(); e.lockTrace.length=0;
+  const out=e.ctx.getPointBundle(); assert.equal(total(out,1),1); assert.deepEqual(e.lockTrace,[]);
+  e.fail(1); assert.throws(()=>e.ctx.commitPointBatch(score('b'))); e.fail(0); e.lockTrace.length=0;
+  assert.equal(total(e.ctx.getPointBundle(),1),2); assert.ok(e.lockTrace.includes('acquire'));
 });
 test('open series controls the pool; empty pool refuses; reserved ids and bad series are rejected', () => {
   const e=env(); e.ctx.commitPointBatch(grant('g1',3));

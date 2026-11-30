@@ -214,6 +214,21 @@ function pointRead_(sheet) {
   });
   return {events:events, manifests:manifests};
 }
+// 輕量讀取：不讀 G 欄（說明與 _manifest 的大段 JSON），只給抽獎與花園名單推導收藏用；不做批次補寫。
+function pointReadLight_(sheet) {
+  var n = sheet.getLastRow() - 1, events = [], ids = {};
+  if (n < 1) return {events:events, manifests:[], ids:ids};
+  var left = sheet.getRange(2,1,n,6).getValues(), right = sheet.getRange(2,8,n,4).getValues();
+  left.forEach(function (raw, i) {
+    var r = raw.map(pointUnescape_), x = right[i].map(pointUnescape_);
+    if (!r[0]) pointError_('集點紀錄事件編號損壞或重複');
+    ids[r[1]] = true;
+    if (x[1] === '_manifest') return;
+    if (['score','undo','reset','balance'].indexOf(x[1]) < 0 || typeof x[0] !== 'number' || !Number.isSafeInteger(x[0])) pointError_('集點紀錄格式損壞');
+    events.push({id:r[0],batchId:r[1],seat:r[3],itemId:r[5],delta:x[0],type:x[1],originalBatchId:x[2]});
+  });
+  return {events:events, manifests:[], ids:ids};
+}
 function pointRow_(event) { return [event.id,event.batchId,event.time,event.seat,event.name,event.itemId,event.label,event.delta,event.type,event.originalBatchId,event.device].map(pointEscape_); }
 function pointAppend_(sheet, row) { sheet.getRange(sheet.getLastRow()+1,1,1,11).setValues([row]); }
 function pointComplete_(sheet, data) {
@@ -264,6 +279,9 @@ function getPointBundle() {
   var wins = pointFetchExternal_('auctionImportChecked', pointAuctionWins_, '拍賣得標');
   var quiz = pointFetchExternal_('quizImportChecked', pointQuizAwards_, '測驗成績');
   var scaffold = pointFetchExternal_('scaffoldImportChecked', pointScaffoldAwards_, '關卡完成名單');
+  // 沒有東西要寫就不上鎖，讓抽獎、加點不用排隊。
+  var quick = pointReadQuick_(wins, quiz, scaffold);
+  if (quick) return pointBundle_(quick);
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     var sheet = pointSheet_(), data = pointRead_(sheet);
@@ -276,13 +294,53 @@ function getPointBundle() {
     try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
 }
+// 不上鎖讀取；有未補完的批次、待匯入的資料或讀取異常就回 null，改走上鎖流程。
+function pointReadQuick_(wins, quiz, scaffold) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(POINT_SPREADSHEET_ID), sheet = ss.getSheetByName(POINT_SHEET_NAME);
+    if (!sheet || sheet.getLastRow() < 2) return null;
+    if (JSON.stringify(sheet.getRange(1,1,1,POINT_HEADERS.length).getValues()[0]) !== JSON.stringify(POINT_HEADERS) || sheet.getLastColumn() > 11) return null;
+    var data = pointRead_(sheet), have = {}, done = {}, pending = false;
+    data.events.forEach(function (e) { have[e.id] = JSON.stringify(e); });
+    data.manifests.forEach(function (m) {
+      done[m.request.id] = true;
+      m.events.forEach(function (e) { if (have[e.id] !== JSON.stringify(e)) pending = true; });
+    });
+    if (pending) return null;
+    if ((wins || []).some(function (w) { return !done[w.id]; })) return null;
+    if ((quiz || []).some(function (a) { return !done[a.id] || (a.ticket && !done[a.id.replace(/^quiz408_/, 'quizticket408_')]); })) return null;
+    if ((scaffold || []).some(function (a) { return !done[a.id]; })) return null;
+    return data;
+  } catch (err) { return null; }
+}
+// 抽頭貼快速通道：輕量讀取、只回傳這一筆結果。規則與寫入格式和 commitPointBatch 相同。
+function drawPointAvatar(batch) {
+  var clean = pointBatch_(batch), request = clean.request;
+  if (request.type !== 'score' || request.itemId !== 'draw') pointError_('抽頭貼資料不正確');
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sheet = pointSheet_(), data = pointReadLight_(sheet);
+    if (data.ids[request.id]) {   // 同一筆重送：改走完整讀取，回傳原本的結果
+      data = pointRead_(sheet);
+      var found = data.manifests.filter(function (m) { return m.request.id === request.id; })[0];
+      if (!found || !pointSameDraw_(found, request)) pointError_('批次編號內容衝突');
+      pointComplete_(sheet, data);
+    } else pointCommitLocked_(sheet, data, request, clean.device);
+    return {events:data.events.filter(function (e) { return e.batchId === request.id; })};
+  } finally {
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  }
+}
+function pointSameDraw_(found, request) {
+  return request.itemId === 'draw' && /^draw:\d{1,2}$/.test(found.request.itemId) && JSON.stringify(Object.assign({}, found.request, {itemId:'draw'})) === JSON.stringify(request);
+}
 function commitPointBatch(batch) {
   var clean = pointBatch_(batch), request = clean.request;
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     var sheet = pointSheet_(), data = pointRead_(sheet), found = null;
     data.manifests.forEach(function (m) { if (m.request.id === request.id) found = m; });
-    var sameDraw = found && request.itemId === 'draw' && /^draw:\d{1,2}$/.test(found.request.itemId) && JSON.stringify(Object.assign({}, found.request, {itemId:'draw'})) === JSON.stringify(request);
+    var sameDraw = found && pointSameDraw_(found, request);
     if (found && !sameDraw && JSON.stringify(found.request) !== JSON.stringify(request)) pointError_('批次編號內容衝突');
     pointComplete_(sheet,data);
     if (found) return pointBundle_(data);

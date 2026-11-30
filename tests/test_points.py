@@ -43,6 +43,7 @@ MOCK = r"""
    if(sessionStorage.getItem('__pointsLost')){sessionStorage.removeItem('__pointsLost');throw Error('回應遺失');}
    return c;
  },
+ drawPointAvatar:b=>{const c=impl.commitPointBatch(b);return {events:c.events.filter(e=>e.batchId===b.id)};},
  savePointSettings:(s,r)=>{const c=load();if(r!==c.revision)throw Error('設定已被其他裝置更新');c.settings=s;c.revision++;save(c);return {settings:s,revision:c.revision};}
  };
  function runner(ok,fail){return new Proxy({}, {get(_,name){
@@ -270,11 +271,25 @@ class Points(unittest.TestCase):
             p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
             self.assertEqual(p.locator('.points-draw-button').count(),2)
             p.locator('.points-draw-button[data-series="festival"]').click()
-            self.assertIn('抽取中',p.locator('#points-avatar-preview').inner_text())
+            self.assertEqual(p.locator('.points-draw-gift').count(),1)
             p.wait_for_selector('#points-avatar-preview button',timeout=6000)
             owned=p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').evaluate_all('ns=>ns.map(n=>Number(n.dataset.avatar))')
             self.assertTrue(any(38<=n<=49 for n in owned),owned)
             if gas:self.assertEqual(p.evaluate("sessionStorage.getItem('__lastDrawSeries')"),'festival')
+    def test_draw_does_not_wait_for_slow_pull_and_survives_stale_bundle(self):
+        p=self.open(gas=True);self.grant(p);p.wait_for_timeout(300)
+        # 同步讀到的是抽獎前的舊資料，而且 3 秒後才回來
+        p.evaluate("""()=>{const old=sessionStorage.getItem('__points_cloud'),real=google.script.run;
+          const wrap=(ok,bad)=>new Proxy({}, {get(_,n){if(n==='withSuccessHandler')return f=>wrap(f,bad);if(n==='withFailureHandler')return f=>wrap(ok,f);
+            return (...a)=>n==='getPointBundle'?setTimeout(()=>ok(JSON.parse(old)),3000):real.withSuccessHandler(ok).withFailureHandler(bad)[n](...a);}});
+          window.google={script:{get run(){return wrap();}}};}""")
+        p.locator('#points-refresh').click()
+        p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
+        p.locator('.points-draw-button').first.click()
+        p.wait_for_selector('#points-avatar-preview button',timeout=2000)
+        p.wait_for_timeout(3500)
+        self.assertEqual(p.locator('[data-point-seat="1"] .points-ticket').count(),0,'舊資料回來後券不能跳回去')
+        self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').count(),2)
     def test_draw_failure_stops_spin_and_keeps_ticket(self):
         p=self.open(gas=True);self.grant(p)
         p.locator('[data-point-seat="1"]').click();p.locator('#points-award-avatar').click()
