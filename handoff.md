@@ -1,3 +1,17 @@
+# 工作交接 — 2026-12-03（四則計算 408 過關匯入：已寫好、未部署）
+
+## 目前狀態
+- 線上仍是 GAS @75。`Points.gs` 新增四則計算匯入已 commit（915bc84），**未推 GitHub（推送被權限擋下，待老師確認）、未 clasp 部署**。
+- 沒設 `U08_POINTS_TOKEN` 時不連線、不匯入，部署了也不影響現有集點。
+## 本次驗證
+- points_backend_sim 46 組（含四則計算：首次過關加點、三關換券、排除與啟用前不加點、復原不重發、中心斷線不影響、沒密碼不連線、快讀不上鎖）；avatars／個人／小組／座位／畫板橋接模擬全過。
+## 下次接續
+1. 老師決定啟用四則計算集點時：Private.gs 加 `U08_POINTS_TOKEN`、`U08_IMPORT_SINCE` 改成啟用當下，再 `clasp push && clasp deploy --deploymentId <weburl.txt>`（其他步驟見 order-of-ops handoff）。
+## 注意事項
+- `u8stage408_`／`u8ticket408_` 編號格式與中心 server.js 綁定，不可改，否則會重複加點。
+
+---
+
 # 工作交接 — 2026-11-30（節慶精靈、選主題、抽獎加速；GAS @75、拍賣 @68（主題改名「台灣常見節慶」）、Pages 9a27798 已上線）
 
 ## 目前狀態
