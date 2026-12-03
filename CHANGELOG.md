@@ -1,8 +1,12 @@
-## 未部署 — 四則計算 408 過關匯入（2026-12-03，commit 915bc84）
+## GAS @76 — 四則計算 408 集點正式啟用（2026-12-03 20:24）
+- `Private.gs` 設 `U08_POINTS_TOKEN`（與中心 order-of-ops `.env` 的 EXPORT_TOKEN 相同）；`U08_IMPORT_SINCE` = 2026-12-03 20:24（台灣時間），之前的過關不加點。
+- 部署前 `clasp pull` 到暫存資料夾比對：線上除本次改動外與本機一致。部署後 `/exec` 200。
+
+## 四則計算 408 過關匯入程式（2026-12-03，commit 915bc84）
 - `Points.gs` 新增 `pointU8Awards_`／`pointU8Plan_`／`pointImportU8_`：讀校內中心 `order-of-ops` 過關名單，每人每關第一次過關 +1 點（`u8stage408_<活動>_g<關>_s<座號>`、itemId `u8_stage`），同一活動三關都有完成資格且至少一關正式加點，發 1 張抽獎券（`u8ticket408_<活動>_s<座號>`、`ticket:1`）。
 - 老師排除名單與 `U08_IMPORT_SINCE` 之前的過關只算資格不加點；老師復原後不重發（`_manifest` 去重）；快讀 `pointReadQuick_` 也檢查待寫點數與券。
 - **沒設 `U08_POINTS_TOKEN`（Private.gs）就完全不連線**，所以部署了也不會有變化；啟用步驟見 `30_康軒數學/4上U08_整數四則計算_order-of-ops/handoff.md`。
-- `points_backend_sim.js` 46 組通過（新增 2 組）。尚未推 GitHub、尚未 clasp 部署。
+- `points_backend_sim.js` 46 組通過（新增 2 組）。
 
 ## GAS @75 — 抽獎即時揭曉（2026-11-30）
 - 結果由大屏抽定、先存進待送佇列再揭曉（約 0.5 秒），背景用 commitPointBatch 送 `draw:N`；後端檢查券數與開放主題，拒絕時撤回並在頭貼視窗說明。

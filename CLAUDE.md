@@ -2,9 +2,9 @@
 project: 班級紀錄器
 category: 學科工具集
 status: 維護中
-version: "GAS @75／全校版 v1.33／3D 花園第六期（408 預設 3D）"
+version: "GAS @76／全校版 v1.33／3D 花園第六期（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
-next_action: "四則計算 408 集點匯入已寫好未部署（915bc84）；老師決定啟用時設 U08_POINTS_TOKEN 再 clasp deploy"
+next_action: "確認第一筆四則計算過關點數有匯入（GAS @76）；commit 待推 GitHub"
 updated: 2026-12-03
 ---
 

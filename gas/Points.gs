@@ -31,8 +31,8 @@ var SCAFFOLD_IMPORT_SINCE = new Date('2026-11-02T00:00:00+08:00');
 // 四則計算（康軒四上第八單元，校內中心）：408 登入集點，每人每關第一次過關 +1 點，同一活動三關全過再 1 張抽獎券。
 // U08_POINTS_TOKEN 定義在 gas/Private.gs（不進版控）；與中心 order-of-ops/.env 的 EXPORT_TOKEN 相同。沒設定＝不匯入。
 var U08_POINTS_URL = 'https:/' + '/teacherwu.xdai.tw/order-of-ops/api/points/class/408/stage-completions';
-// 此時間之前的過關只算「已完成」（可湊滿三關換券），不加點。正式啟用時改成啟用當下。
-var U08_IMPORT_SINCE = new Date('2026-12-04T00:00:00+08:00');
+// 此時間之前的過關只算「已完成」（可湊滿三關換券），不加點。2026-12-03 老師決定正式啟用，起算時間＝啟用當下。
+var U08_IMPORT_SINCE = new Date('2026-12-03T20:24:00+08:00');
 var U08_ACTIVITY_LABELS = {addsub:'加減兩步驟', muldiv:'乘除兩步驟', addmul:'加減與乘', adddiv:'加減與除', mixed:'四則綜合'};
 
 function pointError_(message) { throw new Error('永久：' + message); }
