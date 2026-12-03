@@ -28,6 +28,12 @@ var QUIZ_IMPORT_SINCE = new Date('2026-10-14T09:45:00+08:00');
 var SCAFFOLD_POINTS_URL = 'https:/' + '/teacherwu.xdai.tw/scaffold/api/points/class/408/stage-completions';
 // 此時間之前完成的關卡不加點（使用者 2026-11-02：從今天第五單元起算）。
 var SCAFFOLD_IMPORT_SINCE = new Date('2026-11-02T00:00:00+08:00');
+// 四則計算（康軒四上第八單元，校內中心）：408 登入集點，每人每關第一次過關 +1 點，同一活動三關全過再 1 張抽獎券。
+// U08_POINTS_TOKEN 定義在 gas/Private.gs（不進版控）；與中心 order-of-ops/.env 的 EXPORT_TOKEN 相同。沒設定＝不匯入。
+var U08_POINTS_URL = 'https:/' + '/teacherwu.xdai.tw/order-of-ops/api/points/class/408/stage-completions';
+// 此時間之前的過關只算「已完成」（可湊滿三關換券），不加點。正式啟用時改成啟用當下。
+var U08_IMPORT_SINCE = new Date('2026-12-04T00:00:00+08:00');
+var U08_ACTIVITY_LABELS = {addsub:'加減兩步驟', muldiv:'乘除兩步驟', addmul:'加減與乘', adddiv:'加減與除', mixed:'四則綜合'};
 
 function pointError_(message) { throw new Error('永久：' + message); }
 function pointText_(value, max, field) {
@@ -129,7 +135,7 @@ function pointBatch_(batch) {
     return {request:{id:'undo:' + original, type:type, originalBatchId:original}, device:device};
   }
   var id = pointId_(batch.id);
-  if (id.indexOf('undo:') === 0 || id.indexOf('manifest:') === 0 || id.indexOf('auction408_') === 0 || id.indexOf('quiz408_') === 0 || id.indexOf('quizticket408_') === 0 || id.indexOf('scaffold408_') === 0 || id.indexOf('boardind:') === 0 || id.indexOf('boardgrp:') === 0) pointError_('編號為保留字');
+  if (id.indexOf('undo:') === 0 || id.indexOf('manifest:') === 0 || id.indexOf('auction408_') === 0 || id.indexOf('quiz408_') === 0 || id.indexOf('quizticket408_') === 0 || id.indexOf('scaffold408_') === 0 || id.indexOf('u8stage408_') === 0 || id.indexOf('u8ticket408_') === 0 || id.indexOf('boardind:') === 0 || id.indexOf('boardgrp:') === 0) pointError_('編號為保留字');
   var request = {id:id, type:type, seats:pointTargets_(batch.seats), device:device};
   if (type === 'balance') {
     if (!batch.totals || typeof batch.totals !== 'object' || Array.isArray(batch.totals) || Object.keys(batch.totals).length !== request.seats.length) pointError_('總分設定須與學生清單一致');
@@ -282,8 +288,9 @@ function getPointBundle() {
   var wins = pointFetchExternal_('auctionImportChecked', pointAuctionWins_, '拍賣得標');
   var quiz = pointFetchExternal_('quizImportChecked', pointQuizAwards_, '測驗成績');
   var scaffold = pointFetchExternal_('scaffoldImportChecked', pointScaffoldAwards_, '關卡完成名單');
+  var u8 = pointFetchExternal_('u8ImportChecked', pointU8Awards_, '四則計算過關名單');
   // 沒有東西要寫就不上鎖，讓抽獎、加點不用排隊。
-  var quick = pointReadQuick_(wins, quiz, scaffold);
+  var quick = pointReadQuick_(wins, quiz, scaffold, u8);
   if (quick) return pointBundle_(quick);
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
@@ -292,13 +299,14 @@ function getPointBundle() {
     if (wins) pointImportAuction_(sheet,data,wins);
     if (quiz) pointImportQuiz_(sheet,data,quiz);
     if (scaffold) pointImportScaffold_(sheet,data,scaffold);
+    if (u8) pointImportU8_(sheet,data,u8);
     return pointBundle_(data);
   } finally {
     try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
 }
 // 不上鎖讀取；有未補完的批次、待匯入的資料或讀取異常就回 null，改走上鎖流程。
-function pointReadQuick_(wins, quiz, scaffold) {
+function pointReadQuick_(wins, quiz, scaffold, u8) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(POINT_SPREADSHEET_ID), sheet = ss.getSheetByName(POINT_SHEET_NAME);
     if (!sheet || sheet.getLastRow() < 2) return null;
@@ -313,6 +321,7 @@ function pointReadQuick_(wins, quiz, scaffold) {
     if ((wins || []).some(function (w) { return !done[w.id]; })) return null;
     if ((quiz || []).some(function (a) { return !done[a.id] || (a.ticket && !done[a.id.replace(/^quiz408_/, 'quizticket408_')]); })) return null;
     if ((scaffold || []).some(function (a) { return !done[a.id]; })) return null;
+    if (u8 && pointU8Plan_(u8, done).length) return null;
     return data;
   } catch (err) { return null; }
 }
@@ -529,6 +538,59 @@ function pointImportScaffold_(sheet, data, awards) {
     try { target = pointSeat_(a.seat); } catch (err) { return; }
     pointCommitLocked_(sheet, data, {id:a.id,type:'score',seats:[target],itemId:'scaffold_stage',label:a.label,delta:1}, 'scaffold408');
     done[a.id] = true;
+  });
+}
+// 四則計算過關名單。編號 u8stage408_<活動>_g<關>_s<座號>，與中心 center/server/server.js 一致；不可改，否則會重複加點。
+// 回傳 {stages:[{id,seat,activity,stage,award}], excluded:[...]}；award=false 表示只算完成資格、不加點（上線前或老師排除）。
+function pointU8Awards_() {
+  var token = typeof U08_POINTS_TOKEN === 'string' ? U08_POINTS_TOKEN : '';
+  if (!token) return {stages:[], excluded:[]};
+  var res = UrlFetchApp.fetch(U08_POINTS_URL, {headers:{Authorization:'Bearer ' + token}, muteHttpExceptions:true, followRedirects:false});
+  if (res.getResponseCode() !== 200) throw new Error('HTTP ' + res.getResponseCode());
+  var body = JSON.parse(res.getContentText());
+  if (!body || body.class_code !== '408' || !Array.isArray(body.completions)) throw new Error('名單格式不正確');
+  // 名冊沒有的座號直接略過（否則快讀會一直以為還有待寫的資料）
+  var inRoster = function (seat) { try { pointSeat_(seat); return true; } catch (err) { return false; } };
+  var ok = function (c) { return c && Number.isInteger(c.seat) && inRoster(c.seat) && U08_ACTIVITY_LABELS.hasOwnProperty(c.activity) && Number.isInteger(c.stage) && c.stage >= 1 && c.stage <= 3; };
+  var key = function (c) { return 'u8stage408_' + c.activity + '_g' + c.stage + '_s' + c.seat; };
+  var excluded = {};
+  (Array.isArray(body.excluded_completions) ? body.excluded_completions : []).forEach(function (c) { if (ok(c)) excluded[key(c)] = {seat:c.seat, activity:c.activity, stage:c.stage}; });
+  var stages = [], seen = {};
+  body.completions.forEach(function (c) {
+    if (!ok(c) || c.id !== key(c) || seen[c.id]) return;
+    var time = new Date(c.completed_at);
+    if (isNaN(time.getTime())) return;
+    seen[c.id] = true;
+    stages.push({id:c.id, seat:c.seat, activity:c.activity, stage:c.stage, award:!excluded[c.id] && time >= U08_IMPORT_SINCE});
+  });
+  return {stages:stages, excluded:Object.keys(excluded).map(function (k) { return excluded[k]; })};
+}
+// 算出還要寫哪些事件（done＝已入帳的批次編號）。點數先寫，同一活動三關都有完成資格、且至少一關是正式加點過關才發券。
+function pointU8Plan_(u8, done) {
+  var out = [], qualify = {}, formal = {};
+  var actKey = function (c) { return c.activity + '_s' + c.seat; };
+  (u8.excluded || []).forEach(function (c) { qualify[actKey(c) + '_' + c.stage] = true; });
+  (u8.stages || []).forEach(function (c) {
+    qualify[actKey(c) + '_' + c.stage] = true;
+    if (!c.award) return;
+    formal[actKey(c)] = {seat:c.seat, activity:c.activity};
+    if (!done[c.id]) out.push({id:c.id, seat:c.seat, itemId:'u8_stage', delta:1, label:'四則計算｜' + U08_ACTIVITY_LABELS[c.activity] + ' 第 ' + c.stage + ' 關'});
+  });
+  Object.keys(formal).forEach(function (k) {
+    var f = formal[k], ticketId = 'u8ticket408_' + f.activity + '_s' + f.seat;
+    if (done[ticketId] || !qualify[k + '_1'] || !qualify[k + '_2'] || !qualify[k + '_3']) return;
+    out.push({id:ticketId, seat:f.seat, itemId:'ticket:1', delta:0, label:'四則計算｜' + U08_ACTIVITY_LABELS[f.activity] + ' 三關全過'});
+  });
+  return out;
+}
+// 中心連不上不影響集點同步；最多每 20 秒檢查一次，已匯入的編號靠 _manifest 去重（老師復原也不會再發）。
+function pointImportU8_(sheet, data, u8) {
+  var done = {};
+  data.manifests.forEach(function (m) { done[m.request.id] = true; });
+  pointU8Plan_(u8, done).forEach(function (a) {
+    var target;
+    try { target = pointSeat_(a.seat); } catch (err) { return; }
+    pointCommitLocked_(sheet, data, {id:a.id,type:'score',seats:[target],itemId:a.itemId,label:a.label,delta:a.delta}, 'u8408');
   });
 }
 // 讀拍賣表失敗不影響集點同步；最多每 20 秒檢查一次，已匯入的編號靠 _manifest 去重。

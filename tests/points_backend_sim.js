@@ -4,8 +4,8 @@ const vm = require('vm');
 const assert = require('assert');
 const file = path.join(__dirname, '../gas/Points.gs');
 assert.ok(fs.existsSync(file), 'Points.gs backend is not implemented yet');
-function env(documentLockUnavailable = false, activeSpreadsheetUnavailable = false, normalizeQuotes = false) {
-  const rows = [], props = {}, touched = [], opened = [], cache = {}, auction = {sheets:null, fail:false}, quiz = {sheets:null, fail:false}, scaffold = {status:200, body:null, fail:false, calls:[]};
+function env(documentLockUnavailable = false, activeSpreadsheetUnavailable = false, normalizeQuotes = false, u8Token = 'U08_TEST_TOKEN') {
+  const rows = [], props = {}, touched = [], opened = [], cache = {}, auction = {sheets:null, fail:false}, quiz = {sheets:null, fail:false}, scaffold = {status:200, body:null, fail:false, calls:[]}, u8 = {status:200, body:null, fail:false, calls:[]};
   let failAt = 0, writes = 0, locked = false, eventBlocks = 0, flushes = 0, flushFail = false;
   const lockTrace=[];
   function acquire() {assert.ok(!locked); locked=true; lockTrace.push('acquire');}
@@ -21,8 +21,10 @@ function env(documentLockUnavailable = false, activeSpreadsheetUnavailable = fal
     LockService: {getDocumentLock: () => documentLockUnavailable ? null : ({waitLock: acquire, releaseLock: release}), getScriptLock: () => ({waitLock: acquire, releaseLock: release})},
     PropertiesService: {getDocumentProperties: () => ({getProperty: k => props[k] ?? null, setProperty: (k,v) => {props[k]=v;}})},
     Utilities: {newBlob: value => ({getBytes: () => Buffer.from(value)})},
-    SCAFFOLD_POINTS_TOKEN: 'SCAFFOLD_TEST_TOKEN',
-    UrlFetchApp: {fetch: (url, opt) => { scaffold.calls.push([url, opt.headers.Authorization]); if (scaffold.fail) throw Error('simulated center outage');
+    SCAFFOLD_POINTS_TOKEN: 'SCAFFOLD_TEST_TOKEN', U08_POINTS_TOKEN: u8Token,
+    UrlFetchApp: {fetch: (url, opt) => { if (/\/order-of-ops\//.test(url)) { u8.calls.push([url, opt.headers.Authorization]); if (u8.fail) throw Error('simulated u8 outage');
+        return {getResponseCode: () => u8.status, getContentText: () => JSON.stringify(u8.body || {class_code:'408', completions:[]})}; }
+      scaffold.calls.push([url, opt.headers.Authorization]); if (scaffold.fail) throw Error('simulated center outage');
       return {getResponseCode: () => scaffold.status, getContentText: () => JSON.stringify(scaffold.body || {class_code:'408', completions:[]})}; }},
     CacheService: {getScriptCache: () => ({get: k => cache[k] ?? null, put: (k,v) => {cache[k]=v;}})}
   });
@@ -39,7 +41,7 @@ function env(documentLockUnavailable = false, activeSpreadsheetUnavailable = fal
     return {getSheetByName: name => quiz.sheets && quiz.sheets[name] ? table(quiz.sheets[name]) : null};
   }
   vm.runInContext(fs.readFileSync(file, 'utf8'), ctx);
-  return {ctx, rows, props, touched, opened, lockTrace, auction, quiz, scaffold, clearCache: () => {for (const k in cache) delete cache[k];}, flushes: () => flushes, failFlush: value => {flushFail=value;}, eventBlocks: () => eventBlocks, fail: n => {writes=0; failAt=n;}};
+  return {ctx, rows, props, touched, opened, lockTrace, auction, quiz, scaffold, u8, clearCache: () => {for (const k in cache) delete cache[k];}, flushes: () => flushes, failFlush: value => {flushFail=value;}, eventBlocks: () => eventBlocks, fail: n => {writes=0; failAt=n;}};
 }
 function score(id, delta=1, seats=[1,2], device='A') {return {id,type:'score',seats:seats.map(seat => ({seat,name:seat===1?'游濬謙':'李晨睿'})),itemId:'focus',label:'認真上課',delta,device};}
 function total(bundle, seat) {return bundle.events.filter(e=>e.seat===seat).reduce((n,e)=>n+e.delta,0);}
@@ -509,5 +511,43 @@ test('scaffold stage completions after cutoff add 1 point once each; old, unknow
   e.clearCache(); out=e.ctx.getPointBundle(); assert.equal(out.events.filter(x=>x.itemId==='scaffold_stage').length,2,'idempotent');
   e.scaffold.status=401; e.clearCache(); out=e.ctx.getPointBundle(); assert.equal(out.events.filter(x=>x.itemId==='scaffold_stage').length,2,'refused list changes nothing');
   assert.throws(()=>e.ctx.commitPointBatch({...score('x'),id:'scaffold408_G4A-U05_X_s1'}),/保留字/);
+});
+test('u8 order-of-ops: first clear per stage +1, ticket once when all 3 stages qualify, exclusions and pre-launch give no points', () => {
+  const e=env(), since=e.ctx.U08_IMPORT_SINCE.getTime(), t=n=>new Date(since+n*1000).toISOString();
+  const c=(seat,act,stage,at)=>({id:'u8stage408_'+act+'_g'+stage+'_s'+seat,seat,activity:act,stage,completed_at:at});
+  e.u8.body={class_code:'408',completions:[
+    c(1,'addmul',3,new Date(since-1000).toISOString()), c(1,'addmul',1,t(1)), c(1,'addmul',2,t(2)),
+    c(2,'addsub',1,t(3)), c(2,'muldiv',1,t(4)), c(2,'muldiv',2,t(5)), c(7,'addsub',1,t(6)),
+    {...c(2,'adddiv',1,t(7)),id:'u8stage408_adddiv_g1_s1'}, {...c(2,'evil',1,t(8)),id:'u8stage408_evil_g1_s2'}, c(1,'addmul',1,t(9))],
+    excluded_completions:[{seat:2,activity:'addsub',stage:1},{seat:2,activity:'addsub',stage:2},{seat:2,activity:'addsub',stage:3},{seat:2,activity:'x',stage:1}]};
+  e.u8.fail=true; let out=e.ctx.getPointBundle(); assert.equal(out.events.length,0,'outage does not block');
+  e.u8.fail=false; e.clearCache(); out=e.ctx.getPointBundle();
+  assert.equal(e.u8.calls[1][1],'Bearer U08_TEST_TOKEN');
+  assert.ok(/^https:\/\/teacherwu\.xdai\.tw\/order-of-ops\/api\/points\/class\/408\/stage-completions$/.test(e.u8.calls[1][0]));
+  const got=()=>e.ctx.getPointBundle().events.filter(x=>/^u8/.test(x.batchId)).map(x=>[x.seat,x.itemId,x.delta,x.label,x.batchId]);
+  assert.deepEqual(got(),[
+    [1,'u8_stage',1,'四則計算｜加減與乘 第 1 關','u8stage408_addmul_g1_s1'],[1,'u8_stage',1,'四則計算｜加減與乘 第 2 關','u8stage408_addmul_g2_s1'],
+    [2,'u8_stage',1,'四則計算｜乘除兩步驟 第 1 關','u8stage408_muldiv_g1_s2'],[2,'u8_stage',1,'四則計算｜乘除兩步驟 第 2 關','u8stage408_muldiv_g2_s2'],
+    [1,'ticket:1',0,'四則計算｜加減與乘 三關全過','u8ticket408_addmul_s1']]);
+  assert.equal(collection(e,1).tickets,1); assert.equal(collection(e,2).tickets,0,'all-excluded activity gives no ticket');
+  e.clearCache(); assert.equal(got().length,5,'idempotent');
+  // 第 3 關補上：點數與券同一次寫入
+  e.u8.body.completions.push(c(2,'muldiv',3,t(20))); e.clearCache();
+  assert.deepEqual(got().slice(5).map(x=>x[4]),['u8stage408_muldiv_g3_s2','u8ticket408_muldiv_s2']);
+  // 老師復原券與點數：不會再發
+  e.ctx.commitPointBatch({type:'undo',originalBatchId:'u8ticket408_muldiv_s2',device:'A'});
+  e.ctx.commitPointBatch({type:'undo',originalBatchId:'u8stage408_muldiv_g3_s2',device:'A'});
+  e.clearCache(); assert.equal(e.ctx.getPointBundle().events.filter(x=>/^u8/.test(x.batchId)).length,7,'undone awards are not reissued');
+  assert.equal(collection(e,2).tickets,0);
+  // 沒有新東西時走不上鎖的快讀
+  e.clearCache(); const before=e.lockTrace.length; e.ctx.getPointBundle(); assert.equal(e.lockTrace.length,before,'nothing pending: no lock');
+  e.u8.status=401; e.clearCache(); assert.equal(got().length,7,'refused list changes nothing');
+  assert.throws(()=>e.ctx.commitPointBatch({...score('x'),id:'u8stage408_addsub_g1_s1'}),/保留字/);
+  assert.throws(()=>e.ctx.commitPointBatch({...score('x'),id:'u8ticket408_addsub_s1'}),/保留字/);
+});
+test('u8 import is off when no token is set (no request to the center)', () => {
+  const e=env(false,false,false,'');
+  e.ctx.getPointBundle(); e.clearCache(); e.ctx.getPointBundle();
+  assert.equal(e.u8.calls.length,0);
 });
 console.log(count+' backend scenarios passed');
