@@ -66,7 +66,7 @@ function pointTargets_(seats) {
   }).sort(function (a,b) { return a.seat - b.seat; });
 }
 // 頭貼系列的編號範圍須與 points/avatars.js 的 series 一致（tests/points_avatars_sim.js 會核對）。
-var POINT_AVATAR_SERIES = [{id:'classic',from:0,count:24},{id:'snack',from:24,count:14},{id:'festival',from:38,count:12}];
+var POINT_AVATAR_SERIES = [{id:'classic',from:0,count:24},{id:'snack',from:24,count:14},{id:'festival',from:38,count:12},{id:'study',from:50,count:12},{id:'park',from:62,count:12}];
 var POINT_DEFAULT_OPEN_SERIES = ['snack','festival'];
 // 測驗達標抽獎券只算這個時間之後交卷的成績（避免一次發出舊成績的券）。
 var AVATAR_TICKET_SINCE = new Date('2026-11-18T00:00:00+08:00');

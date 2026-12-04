@@ -171,6 +171,7 @@
     function takeTickets(list,n){var cs=collections(),ok=list.filter(function(s){return cs[s]&&cs[s].tickets>=n;});if(!ok.length){message('選取的學生沒有抽獎券可扣。');return;}var b={id:id(),type:'score',seats:targets(ok),itemId:'ticketoff:'+n,label:'老師扣抽獎券',delta:0,device:state.device,time:new Date().toISOString()};if(enqueue(b)){notice='↩ 已扣回 '+ok.length+' 位學生各 '+n+' 張抽獎券'+(ok.length<list.length?'（'+(list.length-ok.length)+' 位沒有券，略過）':'')+'。';message(notice);}}
     function grantTickets(list,n){if(!list.length)return;var b={id:id(),type:'score',seats:targets(list),itemId:'ticket:'+n,label:'老師發抽獎券',delta:0,device:state.device,time:new Date().toISOString()};if(enqueue(b)){notice='🎟 已發 '+n+' 張抽獎券給 '+list.length+' 位學生。';message(notice);}}
     function seriesOwned(col,x){var k=0;for(var i=0;i<x.count;i++)if(col.owned[x.from+i])k++;return k;}
+    function seriesVisible(col,x){return x.id==='classic'||openSeriesIds().indexOf(x.id)>=0||!!(col&&seriesOwned(col,x)>0);}
     function renderDrawBox(seat,col){
         var box=el('points-avatar-draw');box.textContent='';if(seat===null)return;
         var open=window.c408PointAvatars.series.filter(function(x){return openSeriesIds().indexOf(x.id)>=0;});
@@ -180,9 +181,12 @@
     }
     function renderAvatarGallery(seat){
         var lib=window.c408PointAvatars,cols=seat===null?null:collections(),col=seat===null?null:cols[seat],box=el('points-avatar-gallery');
-        el('points-avatar-title').textContent=seat===null?'頭貼圖鑑 · '+lib.count+' 款':seat+' 號 '+roster[seat][0]+' · 我的頭貼（已蒐集 '+Object.keys(col.owned).length+' / '+lib.count+'）';
+        var shown=lib.series.filter(function(x){return seriesVisible(col,x);});
+        var shownCount=shown.reduce(function(sum,x){return sum+x.count;},0);
+        var shownOwned=col?shown.reduce(function(sum,x){return sum+seriesOwned(col,x);},0):0;
+        el('points-avatar-title').textContent=seat===null?'頭貼圖鑑 · '+shownCount+' 款':seat+' 號 '+roster[seat][0]+' · 我的頭貼（已蒐集 '+shownOwned+' / '+shownCount+'）';
         renderDrawBox(seat,col);box.textContent='';
-        lib.series.forEach(function(x){
+        shown.forEach(function(x){
             var head=document.createElement('h4');head.className='points-series-title';head.textContent=x.name+(col?'（'+seriesOwned(col,x)+' / '+x.count+'）':'（'+x.count+' 款）')+(openSeriesIds().indexOf(x.id)>=0?' · 開放抽獎中':'');box.appendChild(head);
             for(var k=0;k<x.count;k++)(function(idx){
                 var label=lib.labels[idx],has=!col||col.owned[idx],choice=button('',function(){

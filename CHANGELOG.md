@@ -1,3 +1,9 @@
+## 新增兩組頭貼：課堂學習精靈、遊樂園精靈（2026-12-05，未部署）
+- `points/avatars_study.js`、`points/avatars_park.js` 各 12 款，頭貼總數 50 → 74；`Points.gs` 的 `POINT_AVATAR_SERIES` 加 `study`(50–61)、`park`(62–73)，預設開放仍只有點心與節慶。
+- 頭貼圖鑑只顯示「經典＋已開放＋學生已擁有」的系列；花園 `core.js` 頭像上限改 73。
+- 測試：points_avatars_sim（74 款）、points_backend_sim 47 組、花園單元測試、test_garden 60 項、test_points 59 項通過（開放系列測試改為 5 個系列）。
+- **尚未**：GAS 部署（clasp push/deploy）、GitHub push、拍賣系統 `embed_avatars.py` 同步。原圖資料夾（課堂學習 45MB 等）未納入版本紀錄。
+
 ## GAS @76 — 四則計算 408 集點正式啟用（2026-12-03 20:24）
 - `Private.gs` 設 `U08_POINTS_TOKEN`（與中心 order-of-ops `.env` 的 EXPORT_TOKEN 相同）；`U08_IMPORT_SINCE` = 2026-12-03 20:24（台灣時間），之前的過關不加點。
 - 部署前 `clasp pull` 到暫存資料夾比對：線上除本次改動外與本機一致。部署後 `/exec` 200。

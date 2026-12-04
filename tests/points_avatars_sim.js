@@ -9,20 +9,24 @@ var source = fs.readFileSync(file, 'utf8');
 var sandbox = {window:{}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../points/avatars_snack.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../points/avatars_festival.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../points/avatars_study.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../points/avatars_park.js'), 'utf8'), sandbox);
 vm.runInNewContext(source, sandbox);
 var library = sandbox.window.c408PointAvatars;
-assert.equal(library.labels.length, 50);
-assert.equal(library.count, 50);
-assert.equal(new Set(library.labels).size, 50);
-assert.deepEqual(Array.from(library.series, function(x){return x.id+':'+x.from+':'+x.count;}), ['classic:0:24','snack:24:14','festival:38:12']);
+assert.equal(library.labels.length, 74);
+assert.equal(library.count, 74);
+assert.equal(new Set(library.labels).size, 74);
+assert.deepEqual(Array.from(library.series, function(x){return x.id+':'+x.from+':'+x.count;}), ['classic:0:24','snack:24:14','festival:38:12','study:50:12','park:62:12']);
 assert.equal(library.seriesOf(23), 'classic');
 assert.equal(library.seriesOf(24), 'snack');
 assert.equal(library.seriesOf(38), 'festival');
-assert.equal(library.seriesOf(50), null);
+assert.equal(library.seriesOf(50), 'study');
+assert.equal(library.seriesOf(62), 'park');
+assert.equal(library.seriesOf(74), null);
 assert.equal(library.picture(23), null);
-assert.ok(library.svg(49).includes(library.picture(49)));
+assert.ok(library.svg(73).includes(library.picture(73)));
 var gardenCore = fs.readFileSync(path.join(__dirname, '../garden/core.js'), 'utf8');
-assert.ok(gardenCore.includes('r.avatar > 49') && gardenCore.includes('n>=50'), 'garden/core.js limits must match');
+assert.ok(gardenCore.includes('r.avatar > 73') && gardenCore.includes('n>=74'), 'garden/core.js limits must match');
 var images = library.labels.map(function(label, i) {
   assert.ok(label.length > 1);
   var svg = library.svg(i);
@@ -34,8 +38,8 @@ var images = library.labels.map(function(label, i) {
   assert.doesNotMatch(svg, /undefined|NaN|Infinity/);
   return svg;
 });
-assert.equal(new Set(images).size, 50);
-[-1,50,99,NaN,Infinity,undefined,null,'bad',1.5,{},'<script>'].forEach(function(n) {
+assert.equal(new Set(images).size, 74);
+[-1,74,99,NaN,Infinity,undefined,null,'bad',1.5,{},'<script>'].forEach(function(n) {
   assert.equal(library.svg(n), images[0], 'invalid avatar uses first character');
 });
 assert.equal(library.svg('23'), images[23]);
@@ -49,4 +53,4 @@ var gasSeries = /var POINT_AVATAR_SERIES = (\[.*?\]);/.exec(gas);
 assert.ok(gasSeries, 'Points.gs must define POINT_AVATAR_SERIES');
 assert.deepEqual(Array.from(vm.runInNewContext(gasSeries[1]), function(x){return x.id+':'+x.from+':'+x.count;}), Array.from(library.series, function(x){return x.id+':'+x.from+':'+x.count;}), 'Points.gs series must match avatars.js');
 assert.doesNotMatch(source, /`/);
-console.log('PASS: 50 unique safe avatars, original 8 mapping, bounded fallback.');
+console.log('PASS: 74 unique safe avatars, original 8 mapping, bounded fallback.');

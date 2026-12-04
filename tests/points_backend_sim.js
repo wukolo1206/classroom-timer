@@ -110,11 +110,11 @@ test('reading legacy settings does not rewrite the stored property', () => {
   assert.equal(e.props.pointSettings,raw);
 });
 
-test('avatar settings allow index 49 (festival series) and reject 50', () => {
+test('avatar settings allow index 73 (park series) and reject 74', () => {
   const e=env(), settings=JSON.parse(JSON.stringify(e.ctx.getPointBundle().settings));
-  settings.avatars['1']=49;
-  assert.equal(e.ctx.savePointSettings(settings,0).settings.avatars['1'],49);
-  settings.avatars['1']=50;
+  settings.avatars['1']=73;
+  assert.equal(e.ctx.savePointSettings(settings,0).settings.avatars['1'],73);
+  settings.avatars['1']=74;
   assert.throws(()=>e.ctx.savePointSettings(settings,1),/角色/);
 });
 
@@ -227,7 +227,7 @@ test('settings default, CAS, both signs, avatars, groups and bounded size', () =
   const s={items:[{id:'plus',label:'認真',delta:1},{id:'minus',label:'秩序',delta:-1}],avatars:{1:7},groups:[{id:'g1',name:'一組',seats:[1,2]}],muted:false};
   assert.equal(e.ctx.savePointSettings(s,0).revision,1);
   assert.throws(()=>e.ctx.savePointSettings(s,0),/衝突/);
-  [{...s,items:[s.items[0]]},{...s,avatars:{1:50}},{...s,groups:[...s.groups,{id:'g2',name:'二組',seats:[1]}]},{...s,muted:'yes'}].forEach(x=>assert.throws(()=>e.ctx.savePointSettings(x,1)));
+  [{...s,items:[s.items[0]]},{...s,avatars:{1:74}},{...s,groups:[...s.groups,{id:'g2',name:'二組',seats:[1]}]},{...s,muted:'yes'}].forEach(x=>assert.throws(()=>e.ctx.savePointSettings(x,1)));
   assert.equal(e.ctx.getPointBundle().revision,1);
 });
 test('formula text is escaped in sheet and round trips', () => {
@@ -401,7 +401,7 @@ test('instant draw: screen-picked draw:N needs a ticket and an open series, idem
   assert.throws(()=>e.ctx.commitPointBatch(pick('i0',40)),/沒有抽獎券/);
   e.ctx.commitPointBatch({...draw('tk'),itemId:'ticket:2'});
   assert.throws(()=>e.ctx.commitPointBatch(pick('i1',3)),/尚未開放/);
-  assert.throws(()=>e.ctx.commitPointBatch(pick('i2',50)),/不正確/);
+  assert.throws(()=>e.ctx.commitPointBatch(pick('i2',74)),/不正確/);
   assert.throws(()=>e.ctx.commitPointBatch(pick('i3',40,{delta:5})),/分值須為 0/);
   assert.throws(()=>e.ctx.commitPointBatch(pick('i4',40,{seats:score('x',1,[1,2]).seats})),/不正確/);
   e.ctx.commitPointBatch(pick('i5',40));
@@ -444,6 +444,21 @@ test('open series controls the pool; empty pool refuses; reserved ids and bad se
   assert.throws(()=>e.ctx.savePointSettings({...st,openSeries:['snack','snack']},2),/開放系列/);
   assert.throws(()=>e.ctx.savePointSettings({...st,items:[...st.items,{id:'draw',label:'x',delta:1}]},2),/保留字/);
   assert.throws(()=>e.ctx.savePointSettings({...st,items:[...st.items,{id:'ticket:1',label:'x',delta:1}]},2),/保留字/);
+});
+test('study and park series are hidden by default and drawable once enabled in openSeries', () => {
+  const e=env(); e.ctx.commitPointBatch(grant('g1',6));
+  assert.throws(()=>e.ctx.commitPointBatch({...draw('closed-study'),series:'study'}),/尚未開放/);
+  assert.throws(()=>e.ctx.commitPointBatch({...draw('closed-park'),series:'park'}),/尚未開放/);
+  assert.throws(()=>e.ctx.commitPointBatch({...draw('closed-study-pick'),itemId:'draw:50'}),/尚未開放/);
+  assert.throws(()=>e.ctx.commitPointBatch({...draw('closed-park-pick'),itemId:'draw:62'}),/尚未開放/);
+  const st=e.ctx.getPointBundle().settings;
+  e.ctx.savePointSettings({...st,openSeries:['snack','festival','study','park']},0);
+  const studyEv=e.ctx.commitPointBatch({...draw('open-study'),series:'study'}).events.find(x=>x.batchId==='open-study');
+  const studyIdx=Number(studyEv.itemId.slice(5));
+  assert.ok(studyIdx>=50&&studyIdx<=61,'study range 50..61, got '+studyIdx);
+  const parkEv=e.ctx.commitPointBatch({...draw('open-park'),series:'park'}).events.find(x=>x.batchId==='open-park');
+  const parkIdx=Number(parkEv.itemId.slice(5));
+  assert.ok(parkIdx>=62&&parkIdx<=73,'park range 62..73, got '+parkIdx);
 });
 test('auction wins after cutoff import once as deductions; old, unknown, ambiguous and outage are skipped', () => {
   const e=env(), since=e.ctx.AUCTION_IMPORT_SINCE.getTime(), t=n=>new Date(since+n*1000);

@@ -46,13 +46,17 @@
     ];
     var snack = window.c408SnackAvatars || {labels: [], images: []};
     var festival = window.c408FestivalAvatars || {labels: [], images: []};
+    var study = window.c408StudyAvatars || {labels: [], images: []};
+    var park = window.c408ParkAvatars || {labels: [], images: []};
     var baseCount = labels.length;
-    var allLabels = labels.concat(snack.labels, festival.labels);
-    var pictures = snack.images.concat(festival.images);
+    var allLabels = labels.concat(snack.labels, festival.labels, study.labels, park.labels);
+    var pictures = snack.images.concat(festival.images, study.images, park.images);
     // Series are contiguous index ranges; opening a series makes its avatars drawable.
     var series = [{id: 'classic', name: '經典夥伴', from: 0, count: baseCount}];
     if (snack.labels.length) series.push({id: 'snack', name: '台灣點心精靈', from: baseCount, count: snack.labels.length});
     if (festival.labels.length) series.push({id: 'festival', name: '台灣常見節慶', from: baseCount + snack.labels.length, count: festival.labels.length});
+    if (study.labels.length) series.push({id: 'study', name: '課堂學習精靈', from: baseCount + snack.labels.length + festival.labels.length, count: study.labels.length});
+    if (park.labels.length) series.push({id: 'park', name: '遊樂園精靈', from: baseCount + snack.labels.length + festival.labels.length + study.labels.length, count: park.labels.length});
     function picture(index) { return pictures[Number(index) - baseCount] || null; }
     function seriesOf(index) {
         var n = Number(index);

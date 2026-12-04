@@ -338,8 +338,9 @@ class Points(unittest.TestCase):
             self.assertEqual(p.locator('#points-avatar-gallery .points-avatar-choice:not(.points-avatar-locked)').count(),1)
     def test_open_series_setting_and_grant_whole_class(self):
         p=self.open(gas=True);p.locator('#points-settings').click();p.wait_for_selector('#points-settings-modal:not([hidden])')
-        boxes=p.locator('#points-settings-series input[type=checkbox]');self.assertEqual(boxes.count(),3)
+        boxes=p.locator('#points-settings-series input[type=checkbox]');self.assertEqual(boxes.count(),5)
         self.assertFalse(boxes.nth(0).is_checked());self.assertTrue(boxes.nth(1).is_checked());self.assertTrue(boxes.nth(2).is_checked(),'預設開放點心與節慶')
+        self.assertFalse(boxes.nth(3).is_checked());self.assertFalse(boxes.nth(4).is_checked(),'課堂學習與遊樂園預設不開放')
         p.locator('#points-grant-all').click();p.wait_for_timeout(300)
         boxes.nth(1).uncheck();boxes.nth(2).uncheck();p.locator('#points-settings-save').click();p.wait_for_timeout(300)
         self.assertGreaterEqual(p.locator('#points-students .points-ticket').count(),2,'全班都拿到券')

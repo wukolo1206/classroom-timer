@@ -5,7 +5,9 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SERIES = [('台灣點心精靈娃娃', 'dolls_manifest.json', 'c408SnackAvatars', 'avatars_snack.js'),
-          ('台灣節慶精靈娃娃', 'festival_manifest.json', 'c408FestivalAvatars', 'avatars_festival.js')]
+          ('台灣節慶精靈娃娃', 'festival_manifest.json', 'c408FestivalAvatars', 'avatars_festival.js'),
+          ('課堂學習精靈娃娃', 'dolls_manifest.json', 'c408StudyAvatars', 'avatars_study.js'),
+          ('蠟筆遊樂園娃娃', 'dolls_manifest.json', 'c408ParkAvatars', 'avatars_park.js')]
 SIZE, MARGIN = 144, 6
 
 def shrink(path):

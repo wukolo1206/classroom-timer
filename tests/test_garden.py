@@ -246,7 +246,7 @@ class Garden(unittest.TestCase):
   self.assertEqual(p.locator('.garden-flower').count(),plants);self.assertEqual(p.locator('.garden-star').count(),12);self.assertIn('新發現',p.inner_text('#garden-stage-label'));self.assertEqual(p.errors,[])
  def test_history_cards_show_snack_avatars_and_skip_invalid_ones(self):
   ctx=self.browser.new_context(viewport={'width':1366,'height':768});self.addCleanup(ctx.close);ctx.add_init_script(FAKE);ctx.add_init_script(FLAT)
-  ctx.add_init_script("""localStorage.setItem('c408_garden_history',JSON.stringify([{at:'2026-11-19T08:00:00.000Z',visitors:[{seat:1,avatar:3},{seat:2,avatar:25},{seat:3,avatar:49},{seat:4,avatar:50},{seat:5,avatar:-1}],quietMs:60000,total:31,demo:false,stage:2}]))""")
+  ctx.add_init_script("""localStorage.setItem('c408_garden_history',JSON.stringify([{at:'2026-11-19T08:00:00.000Z',visitors:[{seat:1,avatar:3},{seat:2,avatar:25},{seat:3,avatar:49},{seat:4,avatar:74},{seat:5,avatar:-1}],quietMs:60000,total:31,demo:false,stage:2}]))""")
   p=ctx.new_page();p.errors=[];p.on('pageerror',lambda e:p.errors.append(str(e)));p.goto(self.url+'garden.html')
   p.click('#garden-history-button')
   self.assertEqual(p.locator('#garden-history .history-avatars svg').count(),3)
