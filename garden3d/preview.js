@@ -4,10 +4,16 @@ import { createWorld, STAGE_NAMES } from './world.js?v=22c4b0b85a';
 import { generateSlots, figureScale } from './layout.js?v=24350342a5';
 import { puffyFor, labelTexture } from './figures.js?v=8814880502';
 import { createProp, disposeProp } from './props.js?v=d606433c39';
+import { createParkWorld, PARK_STAGE_NAMES } from './park-world.js';
+import { PARK_FIXTURE_NAMES, parkFixtureId } from './park-fixtures3d.js';
 
 const $ = (id) => document.getElementById(id);
 const A = window.c408PointAvatars;
 const canvas = $('g3-canvas');
+// ?scene=park shows the amusement-park scene (docs/superpowers/specs/2026-12-04-amusement-park-scene-design.md)
+const SCENE = new URLSearchParams(location.search).get('scene') === 'park' ? 'park' : 'garden';
+const NAMES = SCENE === 'park' ? PARK_STAGE_NAMES : STAGE_NAMES, TITLE = SCENE === 'park' ? '3D 遊樂園試作' : '3D 花園試作';
+const themeLabel = (d) => (SCENE === 'park' ? PARK_FIXTURE_NAMES[parkFixtureId(d.themeId)] : d.themeName);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const life = window.GardenLife ? new window.GardenLife.Life() : null; // same activity engine as the real garden
 const discoveries = window.GardenDiscoveries ? new window.GardenDiscoveries.Session() : null;
@@ -21,7 +27,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
-const world = createWorld(scene);
+const world = SCENE === 'park' ? createParkWorld(scene) : createWorld(scene);
 const { groundY } = world;
 const slots = generateSlots(MAX_PARTNERS);
 
@@ -59,7 +65,7 @@ function puff(x, y, z) {
 
 // ---------- stage UI ----------
 const chips = $('g3-stages');
-STAGE_NAMES.forEach((name, i) => {
+NAMES.forEach((name, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = (i + 1) + ' ' + name; b.dataset.stage = i;
   b.onclick = () => { stopAuto(); goStage(i, false); };
   chips.appendChild(b);
@@ -67,8 +73,8 @@ STAGE_NAMES.forEach((name, i) => {
 function goStage(i, instant) {
   world.setStage(i, instant);
   chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.stage) === i));
-  $('g3-title').textContent = '3D 花園試作 · ' + (i + 1) + '/8 ' + STAGE_NAMES[i];
-  say('解鎖「' + STAGE_NAMES[i] + '」');
+  $('g3-title').textContent = TITLE + ' · ' + (i + 1) + '/8 ' + NAMES[i];
+  say('解鎖「' + NAMES[i] + '」');
 }
 function say(text) { $('g3-banner').textContent = text; }
 
@@ -80,7 +86,7 @@ async function autoStep() {
   if (paused) { autoTimer = setTimeout(autoStep, 300); return; }
   if (standees.length < Math.min(MAX_PARTNERS, slots.length)) { await addStandee(); autoTimer = setTimeout(autoStep, 450); return; }
   if (world.stage < 7) { goStage(world.stage + 1, false); autoTimer = setTimeout(autoStep, world.stage >= 5 ? 7500 : 5000); return; }
-  stopAuto(); say('月光成畫 · 花園完成！');
+  stopAuto(); say(SCENE === 'park' ? '煙火之夜 · 遊樂園完成！' : '月光成畫 · 花園完成！');
 }
 
 // ---------- camera, input, loop ----------
@@ -160,7 +166,7 @@ $('g3-discover').onclick = () => {
   discoveryCount++;
   discovery = discoveries.sync(discoveryCount, standees.map((g) => g.userData.seat));
   world.setTheme(discovery.themeId, reducedMotion);
-  say('新發現 ' + discovery.count + '：' + discovery.themeName + ' · ' + discovery.activityName);
+  say('新發現 ' + discovery.count + '：' + themeLabel(discovery) + ' · ' + discovery.activityName);
 };
 $('g3-auto').onclick = function () {
   if (autoTimer) { stopAuto(); return; }
@@ -182,7 +188,7 @@ $('g3-save').onclick = () => {
   renderer.render(scene, camera);
   canvas.toBlob((blob) => {
     if (!blob) { say('這個瀏覽器無法保存圖片'); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '3D花園_' + STAGE_NAMES[world.stage] + '.png'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (SCENE === 'park' ? '3D遊樂園_' : '3D花園_') + NAMES[world.stage] + '.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }, 'image/png');
 };
@@ -190,9 +196,11 @@ $('g3-save').onclick = () => {
 applyQuality();
 goStage(4, true);
 renderer.setAnimationLoop(frame);
-(async () => { for (let i = 0; i < 8; i++) await addStandee(); say('池塘映光 · 選上方階段，或按「自動播放」看全流程'); })().catch((e) => say(e.message));
+(async () => { for (let i = 0; i < 8; i++) await addStandee(); say(NAMES[4] + ' · 選上方階段，或按「自動播放」看全流程'); })().catch((e) => say(e.message));
+document.title = TITLE;
+const sceneLink = $('g3-scene'); if (sceneLink) { sceneLink.href = SCENE === 'park' ? '?' : '?scene=park'; sceneLink.textContent = SCENE === 'park' ? '換成花園' : '換成遊樂園'; }
 window.__garden3d = {
-  world, standees, addStandee, goStage, renderer,
+  scene: SCENE, world, standees, addStandee, goStage, renderer,
   setDrag: (v) => { drag = v; }, setOrbit: (v) => { orbit = v; }, setPaused: (v) => { if (paused !== v) $('g3-pause').click(); },
   lifeTick: (ms) => { for (let t = 0; t < ms; t += 100) applyLifeFrame(100); },
   fastForward: (sec) => { for (let i = 0; i < sec * 20; i++) world.update(0.05, renderer); clock += sec; },

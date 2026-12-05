@@ -1,3 +1,10 @@
+## 遠足遊樂園 3D 場景：預覽頁第一版（2026-12-05，正式花園未接上）
+- 新增 `garden3d/park-world.js`（介面同 world.js）與 `garden3d/park-fixtures3d.js`（6 個新發現小攤，花園的新發現編號對應過去，不改 discoveries.js）。
+- 8 階段：夥伴入園（拱門亮燈）→ 旋轉木馬 → 小火車 → 咖啡杯 → 熱氣球升空 → 摩天輪 → 黃昏燈海（燈串＋晚霞）→ 煙火之夜（固定 3 朵輪流）。設施一開始就在，各階段亮燈並開始動；夥伴沿用花園草地站位，設施、軌道、燈桿都不放在草地上。
+- `garden3d-preview.html?scene=park` 切換，面板有「換成遊樂園／換成花園」連結；總覽圖 `docs/design/park-eight-stages-preview.png`。
+- 測試：test_garden3d 新增遊樂園一項（階段名、新發現小攤、煙火上限 3、前面階段沒有煙火），原 15 項＋版面 5 項通過。
+- 尚未：正式花園的場景選單、活動紀錄註明場景、夥伴的遊樂園小活動（排隊、拍照…）。
+
 ## GAS @77 — 新增兩組頭貼：課堂學習精靈、遊樂園精靈（2026-12-05）
 - `points/avatars_study.js`、`points/avatars_park.js` 各 12 款，頭貼總數 50 → 74；`Points.gs` 的 `POINT_AVATAR_SERIES` 加 `study`(50–61)、`park`(62–73)，預設開放仍只有點心與節慶。
 - 頭貼圖鑑只顯示「經典＋已開放＋學生已擁有」的系列；花園 `core.js` 頭像上限改 73。

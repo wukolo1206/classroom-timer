@@ -237,6 +237,25 @@ class Garden3D(unittest.TestCase):
         self.assertEqual(p.locator('#g3-stages button').count(), 8)
         self.assertEqual(p.errors, [])
 
+    def test_preview_park_scene_stages_discoveries_and_fireworks(self):
+        p = self.open('garden3d-preview.html?scene=park')
+        p.wait_for_function('window.__garden3d && __garden3d.standees.length >= 8', timeout=60000)
+        self.assertEqual(p.evaluate('__garden3d.scene'), 'park')
+        self.assertEqual(p.evaluate('__garden3d.world.sceneId'), 'park')
+        names = [p.locator('#g3-stages button').nth(i).inner_text() for i in range(8)]
+        self.assertEqual(names[1], '2 旋轉木馬'); self.assertEqual(names[7], '8 煙火之夜')
+        self.assertEqual(p.inner_text('#g3-scene'), '換成花園')
+        # garden discovery ids drive park stalls; the stall name shows in the banner
+        p.click('#g3-discover'); p.evaluate('__garden3d.fastForward(6.5)')
+        self.assertIn(p.evaluate('__garden3d.world.theme.themeId'), ['icecream', 'fountain', 'popcorn', 'cotton', 'balloon', 'pinwheel'])
+        self.assertRegex(p.inner_text('#g3-banner'), '霜淇淋車|噴水池|爆米花車|棉花糖攤|氣球攤|彩虹風車')
+        # night: fireworks show, never more than the fixed pool of 3; earlier stages have none
+        p.evaluate('__garden3d.goStage(7, true); __garden3d.fastForward(4)')
+        n = p.evaluate('__garden3d.world.fireworks'); self.assertGreaterEqual(n, 1); self.assertLessEqual(n, 3)
+        p.evaluate('__garden3d.goStage(5, true); __garden3d.fastForward(4)')
+        self.assertEqual(p.evaluate('__garden3d.world.fireworks'), 0)
+        self.assertEqual(p.errors, [])
+
     def test_408_defaults_to_3d_and_unticking_is_remembered(self):
         p = self.open()
         p.wait_for_function("window.Garden3D !== undefined && document.body.dataset.renderer === '3d'")

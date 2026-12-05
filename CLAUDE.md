@@ -4,7 +4,7 @@ category: 學科工具集
 status: 維護中
 version: "GAS @77／全校版 v1.33／3D 花園第六期（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
-next_action: "遠足遊樂園 3D 場景：依 docs/superpowers/specs/2026-12-04-amusement-park-scene-design.md 先做預覽頁 8 階段給老師看"
+next_action: "遊樂園預覽給老師看（garden3d-preview.html?scene=park）；通過後接正式花園的場景選單"
 updated: 2026-12-05
 ---
 
