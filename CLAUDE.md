@@ -2,9 +2,9 @@
 project: 班級紀錄器
 category: 學科工具集
 status: 維護中
-version: "GAS @77／全校版 v1.33／3D 花園第六期（408 預設 3D）"
+version: "GAS @77／全校版 v1.33／3D 花園第六期＋遠足遊樂園（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
-next_action: "遊樂園預覽給老師看（garden3d-preview.html?scene=park）；通過後接正式花園的場景選單"
+next_action: "408 實際試用遠足遊樂園（大屏效能、學生反應）；之後做遊樂園專用小活動（排隊、拍照）"
 updated: 2026-12-05
 ---
 

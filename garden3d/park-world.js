@@ -5,7 +5,7 @@
 // Partners keep the garden's meadow slots (layout.js), so no ride, track or pole is placed on the meadow.
 import * as THREE from '../vendor/three/three.module.min.js?v=3e690ac7d1';
 import { POND, BEDS } from './layout.js?v=24350342a5';
-import { createParkFixture, disposeParkFixture, parkFixtureId } from './park-fixtures3d.js';
+import { createParkFixture, disposeParkFixture, parkFixtureId } from './park-fixtures3d.js?v=3b65476c01';
 
 export const PARK_STAGE_NAMES = ['夥伴入園', '旋轉木馬', '小火車', '咖啡杯', '熱氣球', '摩天輪', '黃昏燈海', '煙火之夜'];
 

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8f5e9">
   <meta name="referrer" content="no-referrer">
   <title>班級祕密花園</title>
-  <script>(function(){var b='80eaedcda3';try{fetch('garden/build.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(t){t=t&&t.trim();if(!t||t===b)return;var u=new URL(location.href);if(u.searchParams.get('b')===t)return;u.searchParams.set('b',t);location.replace(u.href);}).catch(function(){});}catch(e){}})();</script>
+  <script>(function(){var b='f8ec2d1c00';try{fetch('garden/build.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(t){t=t&&t.trim();if(!t||t===b)return;var u=new URL(location.href);if(u.searchParams.get('b')===t)return;u.searchParams.set('b',t);location.replace(u.href);}).catch(function(){});}catch(e){}})();</script>
   <link rel="stylesheet" href="garden/garden.css?v=39786e47ab">
   <link rel="stylesheet" href="garden/life.css?v=5760a94ea7">
   <link rel="stylesheet" href="garden/painting.css?v=b181029570">
@@ -44,6 +44,7 @@
       <label>進行方式<select id="garden-session-mode"><option value="direct">直接偵測・不限時</option><option value="timed">活動倒數</option></select></label>
       <label>這次做什麼<select id="garden-activity"><option>專注時間</option><option>閱讀時間</option><option>練習時間</option><option>小組任務</option></select></label>
       <label id="garden-minutes-wrap" hidden>活動時間<span class="number-wrap"><input id="garden-minutes" type="number" min="1" max="120" value="10" step="1"> 分鐘</span></label>
+      <label id="garden-scene-wrap" hidden>場景<select id="garden-scene-select"><option value="garden">祕密花園</option><option value="park">遠足遊樂園（3D）</option></select></label>
       <label>合適的音量<select id="garden-mode"><option value="study">安靜自習</option><option value="discuss">輕聲討論</option></select></label>
       <button id="garden-start" class="primary-button">開始照顧花園 <span aria-hidden="true">→</span></button>
       <button id="garden-end" class="text-button" disabled>結束本次</button>
@@ -57,16 +58,16 @@
   </section>
   <script src="points/avatars_snack.js?v=27fe6e2dfe"></script>
   <script src="points/avatars_festival.js?v=7da58c7cae"></script>
-  <script src="points/avatars_study.js"></script>
-  <script src="points/avatars_park.js"></script>
-  <script src="points/avatars.js?v=db9f5a78eb"></script>
-  <script src="garden/core.js?v=200c5472fe"></script>
+  <script src="points/avatars_study.js?v=b323fb00bc"></script>
+  <script src="points/avatars_park.js?v=ee38f42067"></script>
+  <script src="points/avatars.js?v=efe7fec2ea"></script>
+  <script src="garden/core.js?v=f647a810c0"></script>
   <script src="garden/discoveries.js?v=eaf4b26159"></script>
   <script src="garden/activities.js?v=620131219e"></script>
   <script src="garden/life.js?v=96627c338c"></script>
   <script src="garden/fixtures.js?v=0deafc1130"></script>
   <script src="garden/painting.js?v=f213c3ade2"></script>
-  <script src="garden/app.js?v=480d1aa650"></script>
-  <script type="module" src="garden3d/bridge.js?v=9eb4140dfc"></script>
+  <script src="garden/app.js?v=de77a3efd6"></script>
+  <script type="module" src="garden3d/bridge.js?v=c4217620d9"></script>
 </body>
 </html>

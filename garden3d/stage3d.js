@@ -2,6 +2,7 @@
 // Production 3D garden controller: owns renderer, camera and loop; app.js pushes state via setState().
 import * as THREE from '../vendor/three/three.module.min.js?v=3e690ac7d1';
 import { createWorld } from './world.js?v=22c4b0b85a';
+import { createParkWorld } from './park-world.js?v=0b9316a31d';
 import { Partners } from './partners.js?v=f88591b919';
 import { PerfMonitor } from './perf.js?v=f9fd4ce548';
 
@@ -17,7 +18,9 @@ export function createGarden3D(container, options = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
-  const world = createWorld(scene);
+  // options.scene 'park' = 遠足遊樂園 (same world interface); anything else is the garden
+  const sceneId = options.scene === 'park' ? 'park' : 'garden';
+  const world = sceneId === 'park' ? createParkWorld(scene) : createWorld(scene);
   // Quality tier: measured from real frame times; 'saver' = DPR 1 and no shadows (see perf.js).
   const monitor = new PerfMonitor(Object.assign({ initialTier: options.initialTier }, options.perf));
   let tier = null;
@@ -101,9 +104,10 @@ export function createGarden3D(container, options = {}) {
   renderer.setAnimationLoop(frame);
 
   return {
+    scene: sceneId,
     setState,
     capture,
     dispose() { renderer.setAnimationLoop(null); ro.disconnect(); partners.reset(); renderer.dispose(); canvas.remove(); },
-    debug() { return { stage: world.stage, mood: world.mood, clock, theme: world.theme, captures, labelsVisible: partners.labelsVisible, quality: { tier, fps: monitor.fps, slow: monitor.slow, done: monitor.done, shadows: renderer.shadowMap.enabled, pixelRatio: renderer.getPixelRatio() }, partners: partners.debug() }; },
+    debug() { return { scene: sceneId, stage: world.stage, mood: world.mood, clock, theme: world.theme, captures, labelsVisible: partners.labelsVisible, quality: { tier, fps: monitor.fps, slow: monitor.slow, done: monitor.done, shadows: renderer.shadowMap.enabled, pixelRatio: renderer.getPixelRatio() }, partners: partners.debug() }; },
   };
 }
