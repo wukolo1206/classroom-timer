@@ -5,12 +5,14 @@ status: 維護中
 version: "GAS @77／全校版 v1.33／3D 花園第六期＋遠足遊樂園（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
 next_action: "408 實際試用遠足遊樂園（大屏效能、學生反應）；之後做遊樂園專用小活動（排隊、拍照）"
-updated: 2026-12-05
+updated: 2026-12-09
 ---
 
 # CLAUDE.md — 班級計時器
 
 單檔 HTML 課堂工具（`index.html`），分頁：倒數計時 / 監考 / 秩序登記 / 含氟每週紀錄。
+
+- **🖍 大黑板分頁（408 版限定）**：打字＋字級＋語音朗讀，存本機 `c408_chalkboard`，不同步雲端；全校版尚未加。測試：`python -m unittest discover -s tests -p test_chalkboard.py -v`。
 
 ## 技術框架
 

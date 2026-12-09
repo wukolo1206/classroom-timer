@@ -381,6 +381,7 @@
         <button id="tab-weekly-btn" class="tab-btn tab-inactive flex-1 py-3 px-4 font-semibold transition-all whitespace-nowrap">🗓 含氟每週紀錄</button>
         <button id="tab-sr-btn" class="tab-btn tab-inactive flex-1 py-3 px-4 font-semibold transition-all whitespace-nowrap">📚 SR 閱讀小卡</button>
         <button id="tab-noise-btn" class="tab-btn tab-inactive flex-1 py-3 px-4 font-semibold transition-all whitespace-nowrap">🔊 音量計</button>
+        <button id="tab-chalk-btn" class="tab-btn tab-inactive flex-1 py-3 px-4 font-semibold transition-all whitespace-nowrap">🖍 大黑板</button>
         <a href="https://wukolo1206.github.io/sh150-tracker/" target="_blank" class="py-3 px-3 font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-all border-b-[3px] border-transparent flex items-center gap-1 text-sm whitespace-nowrap" title="前往 408 SH150 跑跳遊臺灣每日運動登記">🏃 SH150 登記 ↗</a>
         <button id="tab-order-btn" title="調整分頁順序" class="px-3 text-slate-300 hover:text-sky-600 transition-all border-b-[3px] border-transparent">⚙️</button>
     </div>
@@ -1489,6 +1490,277 @@
     })();
     </script>
 
+    <!-- ══════════════ 大黑板：打字＋放大＋語音朗讀（只存這台電腦 c408_chalkboard） ══════════════ -->
+    <style>
+        #chalk-wrap { background: #f8fafc; border-radius: 1rem; }
+        #chalk-wrap:fullscreen { background: #3b2a1a; padding: 1.5vh 1.5vw; display: flex; flex-direction: column; border-radius: 0; }
+        #chalk-wrap:fullscreen .chalk-bar { background: rgba(255,255,255,.1); color: #fde68a; }
+        #chalk-wrap:fullscreen .chalk-bar label, #chalk-wrap:fullscreen .chalk-bar span { color: #fde68a; }
+        #chalk-wrap:fullscreen .chalk-frame { flex: 1; height: auto; }
+        .chalk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; border-radius: .75rem; }
+        .chalk-btn { padding: .4rem .8rem; border-radius: .5rem; font-weight: 700; font-size: .9rem; background: #e0f2fe; color: #0369a1; transition: all .15s; }
+        .chalk-btn:hover { background: #bae6fd; }
+        .chalk-btn-main { background: #0284c7; color: #fff; }
+        .chalk-btn-main:hover { background: #0369a1; }
+        .chalk-dot { width: 1.6rem; height: 1.6rem; border-radius: 9999px; border: 3px solid transparent; box-shadow: 0 0 0 1px #94a3b8; }
+        .chalk-dot.active { border-color: #0ea5e9; }
+        .chalk-frame { position: relative; height: 62vh; min-height: 280px; border: 14px solid #8b5a2b; border-radius: 10px;
+            background: radial-gradient(ellipse at 30% 20%, #3d6b4f 0%, #2c4f3b 55%, #22402f 100%);
+            box-shadow: inset 0 0 40px rgba(0,0,0,.45), 0 4px 12px rgba(0,0,0,.2); }
+        .chalk-frame::after { content: ''; position: absolute; left: 4%; right: 4%; bottom: -14px; height: 8px; background: #6b4423; border-radius: 0 0 4px 4px; }
+        #chalk-text, #chalk-view { position: absolute; inset: 0; width: 100%; height: 100%; padding: .6em .9em; margin: 0;
+            background: transparent; border: 0; outline: none; resize: none; overflow: auto;
+            font-family: "標楷體", "DFKai-SB", "BiauKai", "Kaiti TC", "KaiTi", serif; font-weight: 700; line-height: 1.45;
+            text-shadow: 0 0 2px rgba(255,255,255,.35); white-space: pre-wrap; word-break: break-word; }
+        #chalk-text::placeholder { color: rgba(255,255,255,.35); }
+        #chalk-view { cursor: pointer; }
+        #chalk-view .chalk-line { border-radius: .2em; padding: 0 .15em; transition: background .2s; min-height: 1.45em; }
+        #chalk-view .chalk-line.reading { background: rgba(253,224,71,.28); box-shadow: inset 0 -.12em 0 #fde047; }
+        #chalk-view .chalk-line:hover { background: rgba(255,255,255,.08); }
+    </style>
+    <div id="panel-chalk" class="hidden p-4 md:p-6">
+        <div id="chalk-wrap" class="flex flex-col gap-2">
+            <div class="chalk-bar bg-slate-50">
+                <span class="text-sm font-bold text-slate-500">範本</span>
+                <button class="chalk-btn" data-chalk-tpl="three">✅ 現在要完成的三件事</button>
+                <button class="chalk-btn" data-chalk-tpl="hw">📒 今天的回家作業</button>
+                <button class="chalk-btn" data-chalk-tpl="bye">🎒 下課前要做好</button>
+                <button class="chalk-btn" id="chalk-clear">🧽 擦黑板</button>
+                <span class="mx-1 text-slate-300">|</span>
+                <span class="text-sm font-bold text-slate-500">粉筆</span>
+                <button class="chalk-dot" data-chalk-color="#ffffff" style="background:#ffffff" title="白色"></button>
+                <button class="chalk-dot" data-chalk-color="#fde047" style="background:#fde047" title="黃色"></button>
+                <button class="chalk-dot" data-chalk-color="#f9a8d4" style="background:#f9a8d4" title="粉紅"></button>
+                <button class="chalk-dot" data-chalk-color="#7dd3fc" style="background:#7dd3fc" title="藍色"></button>
+                <button class="chalk-dot" data-chalk-color="#86efac" style="background:#86efac" title="綠色"></button>
+                <span class="mx-1 text-slate-300">|</span>
+                <span class="text-sm font-bold text-slate-500">字</span>
+                <button class="chalk-btn" id="chalk-smaller" title="字變小">A−</button>
+                <input id="chalk-size" type="range" min="24" max="220" step="2" class="w-32 accent-sky-600" title="拖曳調整字的大小">
+                <button class="chalk-btn" id="chalk-bigger" title="字變大">A＋</button>
+                <button class="chalk-btn" id="chalk-fit" title="自動放到剛好填滿黑板">📐 填滿</button>
+                <button class="chalk-btn ml-auto" id="chalk-fullscreen">⛶ 全螢幕</button>
+            </div>
+            <div class="chalk-frame">
+                <textarea id="chalk-text" spellcheck="false" placeholder="在這裡打字……&#10;例如：現在要完成的三件事"></textarea>
+                <div id="chalk-view" class="hidden" title="點一行就念那一行"></div>
+            </div>
+            <div class="chalk-bar bg-slate-50">
+                <button class="chalk-btn chalk-btn-main" id="chalk-speak">🔊 全部念出來</button>
+                <button class="chalk-btn" id="chalk-speak-line" title="念游標所在的那一行（或選取的字）">🗣 念這一行</button>
+                <button class="chalk-btn" id="chalk-stop">⏹ 停止</button>
+                <span class="mx-1 text-slate-300">|</span>
+                <label class="text-sm font-bold text-slate-500">聲音
+                    <select id="chalk-voice" class="ml-1 px-2 py-1 rounded border border-slate-200 bg-white text-slate-700 font-normal max-w-[18rem]"></select>
+                </label>
+                <button class="chalk-btn" id="chalk-try" title="用這個聲音說一句話">試聽</button>
+                <label class="text-sm font-bold text-slate-500">速度
+                    <input id="chalk-rate" type="range" min="0.5" max="1.5" step="0.05" class="w-24 align-middle accent-sky-600">
+                    <span id="chalk-rate-val" class="font-normal">1.0</span>
+                </label>
+                <label class="text-sm font-bold text-slate-500">音高
+                    <input id="chalk-pitch" type="range" min="0.5" max="1.5" step="0.05" class="w-20 align-middle accent-sky-600">
+                </label>
+                <span id="chalk-status" class="text-sm text-slate-400 ml-auto"></span>
+            </div>
+            <p id="chalk-voice-note" class="text-xs text-slate-400 px-1"></p>
+        </div>
+    </div><!-- end #panel-chalk -->
+    <script>
+    // ── 大黑板：打字、字級、粉筆顏色、全螢幕、語音一行一行念（speechSynthesis，不上傳） ──
+    (function () {
+        var KEY = 'c408_chalkboard';
+        var TPL = {
+            three: '現在要完成的三件事：\n1. \n2. \n3. ',
+            hw: '今天的回家作業：\n1. \n2. \n3. ',
+            bye: '下課前要做好：\n1. 桌面收乾淨\n2. 椅子靠攏\n3. 安靜排隊'
+        };
+        var cfg = { text: '', size: 72, color: '#ffffff', voice: '', rate: 0.9, pitch: 1 };
+        try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') for (var k in cfg) if (k in s) cfg[k] = s[k]; } catch (e) {}
+        var ready = false, speaking = false, saveTimer = null, voices = [];
+        function $(id) { return document.getElementById(id); }
+        function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+        function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+        var hasTTS = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+
+        function applyLook() {
+            var ta = $('chalk-text'), vw = $('chalk-view');
+            [ta, vw].forEach(function (el) { el.style.fontSize = cfg.size + 'px'; el.style.color = cfg.color; });
+            ta.style.caretColor = cfg.color;
+            $('chalk-size').value = cfg.size;
+            document.querySelectorAll('[data-chalk-color]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-chalk-color') === cfg.color); });
+        }
+        function setSize(n) { cfg.size = Math.max(24, Math.min(220, Math.round(n))); applyLook(); saveSoon(); }
+        function fit() {
+            var ta = $('chalk-text');
+            if (!ta.value.trim()) return;
+            var lo = 24, hi = 220;
+            while (lo < hi) {
+                var mid = Math.ceil((lo + hi) / 2);
+                ta.style.fontSize = mid + 'px';
+                if (ta.scrollHeight <= ta.clientHeight + 2 && ta.scrollWidth <= ta.clientWidth + 2) lo = mid; else hi = mid - 1;
+            }
+            setSize(lo);
+        }
+
+        // ── 語音 ──
+        function isNatural(v) { return /natural|online|neural|google/i.test(v.name); }
+        function loadVoices() {
+            if (!hasTTS) return;
+            var all = speechSynthesis.getVoices();
+            var zh = all.filter(function (v) { return /^(zh|cmn|yue)/i.test(v.lang); });
+            var rank = function (v) { return (/TW|Hant/i.test(v.lang) ? 0 : /HK/i.test(v.lang) ? 1 : 2) * 2 + (isNatural(v) ? 0 : 1); };
+            zh.sort(function (a, b) { return rank(a) - rank(b) || a.name.localeCompare(b.name); });
+            voices = zh.length ? zh : all;
+            var sel = $('chalk-voice');
+            sel.innerHTML = '';
+            voices.forEach(function (v) {
+                var o = document.createElement('option');
+                var area = /TW/i.test(v.lang) ? '臺灣' : /HK/i.test(v.lang) ? '香港' : /CN/i.test(v.lang) ? '中國' : v.lang;
+                var name = v.name.replace(/^Microsoft\s+/, '').replace(/\s*-\s*Chinese.*$/i, '').replace(/\s*\(Natural\)/i, '');
+                o.value = v.voiceURI;
+                o.textContent = (isNatural(v) ? '✨ ' : '') + name + '（' + area + '）';
+                sel.appendChild(o);
+            });
+            if (voices.some(function (v) { return v.voiceURI === cfg.voice; })) sel.value = cfg.voice;
+            else if (voices[0]) sel.value = voices[0].voiceURI;
+            var nat = zh.filter(isNatural).length;
+            $('chalk-voice-note').textContent = !voices.length ? '這台電腦的瀏覽器找不到語音，請改用 Edge 或 Chrome 開啟。'
+                : '✨ 是比較自然流暢的聲音（需要網路）。' + (nat < 3 ? '想要更多自然中文聲音，可以用 Microsoft Edge 開啟本頁（有曉臻、雲哲等多種臺灣口音）。' : '');
+        }
+        function pickVoice() {
+            var uri = $('chalk-voice').value;
+            return voices.filter(function (v) { return v.voiceURI === uri; })[0] || null;
+        }
+        // 「1. 」念成「1，」；空行、只有編號的行跳過
+        function speakable(line) {
+            var t = line.replace(/[□＿_]{2,}/g, '').trim();
+            var m = t.match(/^(\d+)\s*[.．、)）]\s*/);
+            if (!m) return t;
+            var rest = t.slice(m[0].length).trim();
+            return rest ? m[1] + '，' + rest : '';
+        }
+        function utter(text, onend) {
+            var u = new SpeechSynthesisUtterance(text);
+            var v = pickVoice();
+            if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'zh-TW';
+            u.rate = Number(cfg.rate) || 1; u.pitch = Number(cfg.pitch) || 1;
+            u.onend = u.onerror = function () { if (onend) onend(); };
+            speechSynthesis.speak(u);
+        }
+        function renderView(lines) {
+            var vw = $('chalk-view');
+            vw.innerHTML = '';
+            lines.forEach(function (line, i) {
+                var d = document.createElement('div');
+                d.className = 'chalk-line';
+                d.setAttribute('data-i', i);
+                d.textContent = line || ' ';
+                vw.appendChild(d);
+            });
+            vw.scrollTop = $('chalk-text').scrollTop;
+        }
+        function showView(on) {
+            $('chalk-view').classList.toggle('hidden', !on);
+            $('chalk-text').classList.toggle('hidden', on);
+        }
+        function stop() {
+            speaking = false;
+            if (hasTTS) speechSynthesis.cancel();
+            showView(false);
+            $('chalk-status').textContent = '';
+        }
+        // 從第 from 行念到第 to 行，念到的那一行亮起來
+        function speakLines(from, to) {
+            if (!hasTTS) { alert('這個瀏覽器不支援語音朗讀，請改用 Edge 或 Chrome。'); return; }
+            stop();
+            var lines = $('chalk-text').value.split('\n');
+            if (to == null) to = lines.length - 1;
+            renderView(lines); showView(true);
+            speaking = true;
+            var i = from;
+            (function next() {
+                if (!speaking) return;
+                while (i <= to && !speakable(lines[i] || '')) i++;
+                if (i > to) { stop(); return; }
+                var nodes = $('chalk-view').children;
+                for (var n = 0; n < nodes.length; n++) nodes[n].classList.toggle('reading', n === i);
+                if (nodes[i] && nodes[i].scrollIntoView) nodes[i].scrollIntoView({ block: 'nearest' });
+                $('chalk-status').textContent = '🔊 正在念第 ' + (i + 1) + ' 行';
+                var text = speakable(lines[i]);
+                i++;
+                utter(text, function () { if (speaking) setTimeout(next, 350); });
+            })();
+        }
+        function speakCurrent() {
+            var ta = $('chalk-text');
+            var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
+            if (sel) { stop(); speaking = true; $('chalk-status').textContent = '🔊 念選取的字'; utter(speakable(sel), stop); return; }
+            var row = ta.value.slice(0, ta.selectionStart).split('\n').length - 1;
+            speakLines(row, row);
+        }
+
+        function init() {
+            if (ready) return;
+            ready = true;
+            var ta = $('chalk-text');
+            ta.value = cfg.text || '';
+            applyLook();
+            $('chalk-rate').value = cfg.rate; $('chalk-rate-val').textContent = Number(cfg.rate).toFixed(2).replace(/0$/, '');
+            $('chalk-pitch').value = cfg.pitch;
+            ta.addEventListener('input', function () { cfg.text = ta.value; saveSoon(); });
+            document.querySelectorAll('[data-chalk-tpl]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    if (ta.value.trim() && !confirm('黑板上已經有字，要換成這個範本嗎？')) return;
+                    stop();
+                    ta.value = TPL[b.getAttribute('data-chalk-tpl')]; cfg.text = ta.value; save();
+                    var p = ta.value.indexOf('1. ');
+                    ta.focus();
+                    if (p > -1) { var end = ta.value.indexOf('\n', p); ta.setSelectionRange(end < 0 ? ta.value.length : end, end < 0 ? ta.value.length : end); }
+                });
+            });
+            $('chalk-clear').addEventListener('click', function () {
+                if (ta.value.trim() && !confirm('確定要擦掉黑板上全部的字？')) return;
+                stop(); ta.value = ''; cfg.text = ''; save(); ta.focus();
+            });
+            document.querySelectorAll('[data-chalk-color]').forEach(function (b) {
+                b.addEventListener('click', function () { cfg.color = b.getAttribute('data-chalk-color'); applyLook(); save(); });
+            });
+            $('chalk-size').addEventListener('input', function () { setSize(Number(this.value)); });
+            $('chalk-smaller').addEventListener('click', function () { setSize(cfg.size - 8); });
+            $('chalk-bigger').addEventListener('click', function () { setSize(cfg.size + 8); });
+            $('chalk-fit').addEventListener('click', function () { stop(); fit(); });
+            $('chalk-fullscreen').addEventListener('click', function () {
+                var w = $('chalk-wrap');
+                if (document.fullscreenElement) document.exitFullscreen();
+                else if (w.requestFullscreen) w.requestFullscreen().catch(function () {});
+            });
+            $('chalk-speak').addEventListener('click', function () { speakLines(0); });
+            $('chalk-speak-line').addEventListener('click', speakCurrent);
+            $('chalk-stop').addEventListener('click', stop);
+            $('chalk-view').addEventListener('click', function (e) {
+                var line = e.target.closest('.chalk-line');
+                if (line) { var i = Number(line.getAttribute('data-i')); speakLines(i, i); }
+            });
+            $('chalk-voice').addEventListener('change', function () { cfg.voice = this.value; save(); });
+            $('chalk-try').addEventListener('click', function () { stop(); speaking = true; utter('小朋友好，請看黑板。', stop); });
+            $('chalk-rate').addEventListener('input', function () { cfg.rate = Number(this.value); $('chalk-rate-val').textContent = this.value; saveSoon(); });
+            $('chalk-pitch').addEventListener('input', function () { cfg.pitch = Number(this.value); saveSoon(); });
+            if (hasTTS) {
+                loadVoices();
+                speechSynthesis.addEventListener ? speechSynthesis.addEventListener('voiceschanged', loadVoices) : (speechSynthesis.onvoiceschanged = loadVoices);
+            } else {
+                $('chalk-voice-note').textContent = '這個瀏覽器不支援語音朗讀，請改用 Edge 或 Chrome。';
+            }
+        }
+
+        window.c408ChalkShow = function () { init(); };
+        window.c408ChalkStop = function () { if (ready) stop(); };
+        // 測試用
+        window.c408ChalkState = function () { return { ready: ready, speaking: speaking, cfg: JSON.parse(JSON.stringify(cfg)), voices: voices.length }; };
+    })();
+    </script>
+
 </div><!-- end card -->
 </div><!-- end max-w -->
 
@@ -1993,9 +2265,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('tab-weekly-btn').addEventListener('click', () => switchTab('weekly'));
     document.getElementById('tab-sr-btn').addEventListener('click', () => switchTab('sr'));
     document.getElementById('tab-noise-btn').addEventListener('click', () => switchTab('noise'));
+    document.getElementById('tab-chalk-btn').addEventListener('click', () => switchTab('chalk'));
 
     // ── 分頁順序 ──
-    var defaultTabOrder = ['timer', 'group', 'exam', 'seat', 'points', 'weekly', 'sr', 'noise'];
+    var defaultTabOrder = ['timer', 'group', 'exam', 'seat', 'points', 'weekly', 'sr', 'noise', 'chalk'];
     var defaultTabHidden = [];   // 408 預設全部顯示
     var tabOrder = loadTabOrder();
     var tabOrderDraft = [];
@@ -2132,6 +2405,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function switchTab(tab) {
         if (tab !== 'noise' && window.ctuNoiseStop) window.ctuNoiseStop();
+        if (tab !== 'chalk' && window.c408ChalkStop) window.c408ChalkStop();
         window.c408CurrentTab = tab;
         if (window.c408BoardSyncVisibility) window.c408BoardSyncVisibility();
         updateGroupProjection(tab === 'group');
@@ -2164,6 +2438,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (tab === 'noise') {
             stopCleaningCountdown(); stopExamClock();
             if (window.ctuNoiseShow) window.ctuNoiseShow();
+        } else if (tab === 'chalk') {
+            stopCleaningCountdown(); stopExamClock();
+            if (window.c408ChalkShow) window.c408ChalkShow();
         } else if (tab === 'group') {
             stopCleaningCountdown(); stopExamClock();
             if (typeof initGroupPanel === 'function') initGroupPanel();
@@ -7398,6 +7675,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (firstTab !== 'timer' && (!localStorage.getItem('timerActiveState') || tabHidden.indexOf('timer') > -1)) switchTab(firstTab);
     // GAS 版「在新視窗開啟音量計」連到 ?tab=noise
     if (/[?&]tab=noise(&|$)/.test(location.search)) switchTab('noise');
+    if (/[?&]tab=chalk(&|$)/.test(location.search)) switchTab('chalk');
 });
 </script>
 
