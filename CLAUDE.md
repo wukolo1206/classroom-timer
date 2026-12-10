@@ -2,10 +2,10 @@
 project: 班級紀錄器
 category: 學科工具集
 status: 維護中
-version: "GAS @78／全校版 v1.33／3D 花園第六期＋遠足遊樂園（408 預設 3D）"
+version: "GAS @79／全校版 v1.33／3D 花園第六期＋遠足遊樂園（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
 next_action: "408 試用大黑板（Edge 自然語音、大屏全螢幕）；視需要加到全校版"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # CLAUDE.md — 班級計時器

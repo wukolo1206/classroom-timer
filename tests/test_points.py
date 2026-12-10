@@ -75,7 +75,7 @@ class Points(unittest.TestCase):
         ctx.route('**/script.google.com/**',lambda r:r.abort())
         if gas:ctx.add_init_script(MOCK)
         p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-        self.prompts=[];p.on('dialog',lambda d:(self.prompts.append(d.type),d.accept('408' if d.type=='prompt' else None)));p.goto(self.url)
+        self.prompts=[];p.on('dialog',lambda d:(self.prompts.append(d.type),d.accept('115408' if d.type=='prompt' else None)));p.goto(self.url)
         p.locator('#tab-points-btn').click(timeout=3000)
         p.wait_for_selector('#points-students .points-card');p.wait_for_timeout(150)
         self.addCleanup(lambda:self.assertEqual(errors,[]));return p
