@@ -19,8 +19,8 @@ var POINT_ROSTER = [[1,'游濬謙'],[2,'李晨睿'],[3,'王柏勛'],[4,'劉宸�
 var AUCTION_IMPORT_SINCE = new Date('2026-10-14T06:30:00+08:00');
 // 國語測驗平台（另一個 GAS 專案）的成績試算表；408 交卷達標自動加點。
 // QUIZ_SPREADSHEET_ID 定義在 gas/Private.gs（不進版控：repo 公開）
-var QUIZ_SCORE_SHEETS = ['成語測驗成績單', '閱讀測驗成績單', '字音字形成績單', '綜合練習成績單', '期末考成績單'];
-var QUIZ_SYSTEM_LABELS = {idiom:'成語', reading:'閱讀', ziyin:'字音字形', general:'綜合練習', exam:'測驗'};
+var QUIZ_SCORE_SHEETS = ['成語測驗成績單', '閱讀測驗成績單', '字音字形成績單', '綜合練習成績單', '期末考成績單', '閱讀認證成績單'];
+var QUIZ_SYSTEM_LABELS = {idiom:'成語', reading:'閱讀', ziyin:'字音字形', general:'綜合練習', exam:'測驗', book:'閱讀認證'};
 // 此時間之前交卷的成績不加點（功能上線時間）。
 var QUIZ_IMPORT_SINCE = new Date('2026-10-14T09:45:00+08:00');
 // 數學鷹架診斷系統（校內中心）：每完成一關（不論通過或需再練）+1 點，每位學生每一關只有一次。
@@ -401,6 +401,28 @@ function pointCommitLocked_(sheet, data, request, device) {
   data.manifests.push(manifest);
   pointComplete_(sheet,data);
 }
+// 匯入（測驗、數學關卡、四則計算、拍賣）一次寫完（2026-12-16）：原本每筆 pointCommitLocked_ 要寫兩次試算表（約 1 秒），
+// 全班交卷後一次補 24 人＝加點＋抽獎券 48 筆、將近 1 分鐘，這段時間按同步看不到、別台同步也要排隊。
+// 這裡先一次寫入全部 _manifest，再由 pointComplete_ 一次補事件；每筆 manifest 與事件內容和 pointCommitLocked_ 相同。
+// 只限一般加減分（不含抽頭貼、換頭貼、扣券、復原）。items: [{request, device}]
+function pointCommitManyLocked_(sheet, data, items) {
+  if (!items.length) return;
+  var time = new Date().toISOString(), rows = [];
+  items.forEach(function (it) {
+    var request = it.request;
+    if (request.type !== 'score' || /^draw(:|$)/.test(request.itemId) || pointCollectionIndex_(request.itemId, 'equip') !== null || /^ticketoff:/.test(request.itemId)) pointError_('批次匯入只能用一般加減分');
+    if (!Number.isSafeInteger(request.delta)) pointError_('總分超出整數安全範圍');
+    var events = request.seats.map(function (target) {
+      return {id:request.id + ':' + target.seat,batchId:request.id,time:time,seat:target.seat,name:target.name,itemId:request.itemId,label:request.label,delta:request.delta,type:'score',originalBatchId:request.originalBatchId || '',device:it.device};
+    });
+    var manifest = {request:request,events:events}, json = JSON.stringify(manifest);
+    if (json.length > 45000) pointError_('批次資料太大');
+    rows.push(['manifest:' + request.id,request.id,time,0,'','',''+json,0,'_manifest',request.originalBatchId || '',it.device].map(pointEscape_));
+    data.manifests.push(manifest);
+  });
+  sheet.getRange(sheet.getLastRow()+1,1,rows.length,11).setValues(rows);
+  pointComplete_(sheet, data);
+}
 // 得標編號兩個專案必須一致：auction408_<得標時間毫秒>_<座號>（點數拍賣系統 程式碼.js 同名邏輯）。
 function pointAuctionWins_() {
   var ss = SpreadsheetApp.openById(AUCTION_SPREADSHEET_ID);
@@ -465,23 +487,31 @@ function pointQuizTime_(value) {
   var pad = function (x) { return ('0' + x).slice(-2); };
   return new Date(m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) + 'T' + pad(m[4]) + ':' + m[5] + ':' + m[6] + '+08:00');
 }
-// 每次交卷一筆；編號 quiz408_<系統>_<交卷時間毫秒>_<座號>。只讀各表最後 300 列（成績依時間追加）。
+// 每次交卷一筆；編號 quiz408_<系統>_<交卷時間毫秒>_<座號>（閱讀認證例外：quiz408_book_<ISBN>_s<座號>，每本書一筆）。只讀各表最後 300 列（成績依時間追加）。
 function pointQuizAwards_() {
   var ss = SpreadsheetApp.openById(QUIZ_SPREADSHEET_ID), out = [], rules = pointQuizRules_(ss), ticketBonus = pointQuizTicketBonus_(ss);
   QUIZ_SCORE_SHEETS.forEach(function (name) {
     var sheet = ss.getSheetByName(name);
     if (!sheet || sheet.getLastRow() < 2) return;
     var start = Math.max(2, sheet.getLastRow() - 299);
-    var range = sheet.getRange(start, 1, sheet.getLastRow() - start + 1, Math.max(9, Math.min(12, sheet.getLastColumn())));
-    // 課別範圍如「1-2」會被試算表自動轉成日期，說明文字改用畫面顯示值。
-    var shown = range.getDisplayValues();
-    range.getValues().forEach(function (r, i) {
+    // 只讀 A～I、L 欄（2026-12-16）：J 欄是完整錯題（題目＋選項），300 列就很大，加點用不到
+    var n = sheet.getLastRow() - start + 1;
+    var colL = sheet.getLastColumn() >= 12 ? sheet.getRange(start, 12, n, 1).getValues() : null;
+    // 課別範圍如「1-2」會被試算表自動轉成日期，說明文字改用畫面顯示值（只讀 G 欄）。
+    var shownG = sheet.getRange(start, 7, n, 1).getDisplayValues();
+    sheet.getRange(start, 1, n, 9).getValues().forEach(function (r, i) {
+      r[11] = colL ? colL[i][0] : undefined;
       var time = pointQuizTime_(r[0]), seat = Number(r[2]), system = String(r[4]).replace(/[^a-z]/g, '');
       var total = Number(r[7]), score = Number(r[8]), delta = pointQuizDelta_(total, score, rules[seat]);
       if (!time || time < QUIZ_IMPORT_SINCE || String(r[1]).trim() !== '408' || !Number.isInteger(seat) || !system || !delta) return;
       if (time >= QUIZ_NEW_RULE_SINCE && !pointQuizEnoughNew_(r[11], total)) return;
-      var scope = String(shown[i][6]).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 30);
-      out.push({id:'quiz408_' + system + '_' + time.getTime() + '_' + seat, seat:seat, delta:delta,
+      var scope = String(shownG[i][0]).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 30);
+      // 閱讀認證（測驗平台 BookApi.gs，2026-12-11）：每本書只給一次 → 編號用書號＋座號、不含時間。
+      // 結尾 s<座號> 不是純數字，不會被 /^quiz408_[a-z]+_(\d+)_\d+$/（舊抽獎券規則反推交卷時間）誤認。
+      var bookIsbn = system === 'book' ? (/^(\d{10,13})\b/.exec(scope) || [])[1] : '';
+      if (system === 'book' && !bookIsbn) return;
+      if (bookIsbn) scope = scope.replace(/^\d{10,13}\s*/, '').slice(0, 20);
+      out.push({id:bookIsbn ? 'quiz408_book_' + bookIsbn + '_s' + seat : 'quiz408_' + system + '_' + time.getTime() + '_' + seat, seat:seat, delta:delta,
         label:('測驗加點：' + (QUIZ_SYSTEM_LABELS[system] || system) + (scope ? ' ' + scope : '') + ' ' + Math.round(score) + '分').slice(0, 80),
         // 走到這裡 delta 一定 > 0：QUIZ_TICKET_ANY_SINCE 之後有加點就有券
         ticket: time >= QUIZ_TICKET_RULE_SINCE && (time >= QUIZ_TICKET_ANY_SINCE || pointQuizTicket_(total, score, rules[seat], ticketBonus))});
@@ -490,7 +520,7 @@ function pointQuizAwards_() {
   return out;
 }
 function pointImportQuiz_(sheet, data, awards) {
-  var done = {};
+  var done = {}, batch = [];
   data.manifests.forEach(function (m) { done[m.request.id] = true; });
   awards.forEach(function (a) {
     var ticketId = a.id.replace(/^quiz408_/, 'quizticket408_');
@@ -498,15 +528,16 @@ function pointImportQuiz_(sheet, data, awards) {
     var target;
     try { target = pointSeat_(a.seat); } catch (err) { return; }
     if (!done[a.id]) {
-      pointCommitLocked_(sheet, data, {id:a.id,type:'score',seats:[target],itemId:'quiz_award',label:a.label,delta:a.delta}, 'quiz408');
+      batch.push({request:{id:a.id,type:'score',seats:[target],itemId:'quiz_award',label:a.label,delta:a.delta}, device:'quiz408'});
       done[a.id] = true;
     }
     // 達抽獎券門檻：另寫一筆 0 分的 ticket:1（與老師發券同一種事件，券數推導不用另寫）
     if (a.ticket && !done[ticketId]) {
-      pointCommitLocked_(sheet, data, {id:ticketId,type:'score',seats:[target],itemId:'ticket:1',label:('測驗抽獎券：' + a.label.replace(/^測驗加點：/, '')).slice(0, 80),delta:0}, 'quiz408');
+      batch.push({request:{id:ticketId,type:'score',seats:[target],itemId:'ticket:1',label:('測驗抽獎券：' + a.label.replace(/^測驗加點：/, '')).slice(0, 80),delta:0}, device:'quiz408'});
       done[ticketId] = true;
     }
   });
+  pointCommitManyLocked_(sheet, data, batch);
 }
 // 名單編號 scaffold408_<單元>_<關卡>_s<座號>，與中心 server/points-export.js 一致；不可改，否則會重複加點。
 function pointScaffoldAwards_() {
@@ -530,15 +561,16 @@ function pointScaffoldAwards_() {
 }
 // 中心連不上（如網路中斷）不影響集點同步；最多每 20 秒檢查一次，已匯入的編號靠 _manifest 去重。
 function pointImportScaffold_(sheet, data, awards) {
-  var done = {};
+  var done = {}, batch = [];
   data.manifests.forEach(function (m) { done[m.request.id] = true; });
   awards.forEach(function (a) {
     if (done[a.id]) return;
     var target;
     try { target = pointSeat_(a.seat); } catch (err) { return; }
-    pointCommitLocked_(sheet, data, {id:a.id,type:'score',seats:[target],itemId:'scaffold_stage',label:a.label,delta:1}, 'scaffold408');
+    batch.push({request:{id:a.id,type:'score',seats:[target],itemId:'scaffold_stage',label:a.label,delta:1}, device:'scaffold408'});
     done[a.id] = true;
   });
+  pointCommitManyLocked_(sheet, data, batch);
 }
 // 四則計算過關名單。編號 u8stage408_<活動>_g<關>_s<座號>，與中心 center/server/server.js 一致；不可改，否則會重複加點。
 // 回傳 {stages:[{id,seat,activity,stage,award}], excluded:[...]}；award=false 表示只算完成資格、不加點（上線前或老師排除）。
@@ -587,23 +619,26 @@ function pointU8Plan_(u8, done) {
 function pointImportU8_(sheet, data, u8) {
   var done = {};
   data.manifests.forEach(function (m) { done[m.request.id] = true; });
+  var batch = [];
   pointU8Plan_(u8, done).forEach(function (a) {
     var target;
     try { target = pointSeat_(a.seat); } catch (err) { return; }
-    pointCommitLocked_(sheet, data, {id:a.id,type:'score',seats:[target],itemId:a.itemId,label:a.label,delta:a.delta}, 'u8408');
+    batch.push({request:{id:a.id,type:'score',seats:[target],itemId:a.itemId,label:a.label,delta:a.delta}, device:'u8408'});
   });
+  pointCommitManyLocked_(sheet, data, batch);
 }
 // 讀拍賣表失敗不影響集點同步；最多每 20 秒檢查一次，已匯入的編號靠 _manifest 去重。
 function pointImportAuction_(sheet, data, wins) {
-  var done = {};
+  var done = {}, batch = [];
   data.manifests.forEach(function (m) { done[m.request.id] = true; });
   wins.forEach(function (w) {
     if (done[w.id]) return;
     var target;
     try { target = pointSeat_(w.seat); } catch (err) { return; }
-    pointCommitLocked_(sheet, data, {id:w.id,type:'score',seats:[target],itemId:'auction_win',label:'拍賣得標：' + w.item,delta:-w.amount}, 'auction408');
+    batch.push({request:{id:w.id,type:'score',seats:[target],itemId:'auction_win',label:'拍賣得標：' + w.item,delta:-w.amount}, device:'auction408'});
     done[w.id] = true;
   });
+  pointCommitManyLocked_(sheet, data, batch);
 }
 function pointValidateSettings_(settings) {
   if (!settings || typeof settings !== 'object' || !Array.isArray(settings.items) || !settings.items.length || settings.items.length > 40 || !Array.isArray(settings.groups) || settings.groups.length > 16 || !settings.avatars || Array.isArray(settings.avatars) || typeof settings.avatars !== 'object' || typeof settings.muted !== 'boolean') pointError_('集點設定格式不正確');

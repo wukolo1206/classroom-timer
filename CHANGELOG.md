@@ -1,3 +1,17 @@
+## GAS @81 — 集點匯入一次寫完、讀測驗成績不讀錯題欄（2026-12-16）
+
+- 問題：老師反映學生在測驗頁看到加點和抽獎券，班級紀錄器按同步卻沒有。查 12/10 起 834 份達標作答全部都有匯入，沒有遺漏，但上課集中交卷時會延遲好幾分鐘：例如 12/14 13:59～14:10 的 24 人，到 14:11:54 才開始寫，一直寫到 14:12:42。原因：每筆匯入（`pointCommitLocked_`）要寫兩次試算表，約 1 秒；加點＋抽獎券每人 2 筆，24 人將近 1 分鐘。這段時間畫面不會更新，別台同步也要排隊等鎖。另外，集點／座位分頁沒開時本來就不會匯入。
+- 新增 `pointCommitManyLocked_`：測驗、數學關卡、四則計算、拍賣四種匯入先一次寫入全部 `_manifest`，再由 `pointComplete_` 一次補事件。每筆內容和原本一筆一筆寫的相同；列的排列從「批次、事件」交錯改成先寫完全部批次再寫事件，事件先後順序不變。只限一般加減分，抽頭貼、扣券、復原仍走原流程。
+- `pointQuizAwards_` 改成只讀 A～I、L 欄，G 欄另讀顯示值，不再讀 J 欄完整錯題。
+- 驗證：新 `tests/points_import_batch_sim.js` 8 項（同一批資料用 commit 6928c1a 舊版與新版各跑一次，集點表內容逐列相同、事件順序相同，寫入次數 105 → 7，不讀 J 欄，再同步不重複）；points_backend_sim 47、群組 12、個人 11、整合 4、`test_points`＋`test_seat_points_display` 62 項全過。部署前 clasp pull：線上＝本機改動前版本。正式網址集點分頁同步成功。
+- 相關：測驗平台同日 @80 交卷提速＋交卷失敗自動重送（成績單多 M、N 欄，本專案只讀到 L 欄不受影響）。
+
+## GAS @80 — 讀取測驗平台「閱讀認證成績單」（2026-12-11）
+
+- `QUIZ_SCORE_SHEETS` 加「閱讀認證成績單」、`QUIZ_SYSTEM_LABELS` 加 book＝閱讀認證。
+- 閱讀認證每本書只給一次：編號 `quiz408_book_<ISBN>_s<座號>`（不含時間），抽獎券 `quizticket408_book_<ISBN>_s<座號>`；說明文字去掉書號。沒有書號的列略過。
+- 驗證：測驗平台 `scripts/tests/book_points_sim.js`（載入本專案 Points.gs）通過；本專案 points_backend_sim 47 項、board_score_bridge_sim 20 項照舊通過。
+
 ## GAS @79 — 集點發券／扣券密碼改為 115408（2026-12-10）
 
 - `points/points.js` 的 `ticketUnlocked` 密碼 408 → 115408，`python tools/embed_points.py` 嵌入 index.html 與 gas/index.html。
