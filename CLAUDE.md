@@ -2,9 +2,9 @@
 project: 班級紀錄器
 category: 學科工具集
 status: 維護中
-version: "GAS @82／全校版 v1.33／3D 花園第六期＋遠足遊樂園（408 預設 3D）"
+version: "GAS @83／全校版 v1.33／3D 花園第六期＋遠足遊樂園（408 預設 3D）"
 url: https://script.google.com/macros/s/<見 gas/weburl.txt，已 gitignore>/exec
-next_action: "遊樂園頭貼新圖已上線（@82），要讓學生抽到需在集點設定開放；@81 集點匯入一次寫完已上線：觀察全班交卷後班級紀錄器多久出現加點；408 試用大黑板"
+next_action: "遊樂園頭貼新圖已上線（@83），要讓學生抽到需在集點設定開放；@81 集點匯入一次寫完已上線：觀察全班交卷後班級紀錄器多久出現加點；408 試用大黑板"
 updated: 2026-12-21
 ---
 

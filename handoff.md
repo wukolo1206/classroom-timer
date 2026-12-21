@@ -1,14 +1,14 @@
-# 工作交接 — 2026-12-21（GAS @82 遊樂園頭貼換新圖）
+# 工作交接 — 2026-12-21（GAS @83 遊樂園頭貼換新圖）
 
 ## 目前狀態
-遊樂園精靈 12 款換成無手腳新圖，GAS @82、GitHub Pages、拍賣系統 @71 都已上線。
+遊樂園精靈 12 款換成無手腳新圖，摩天輪與雲霄飛車的殘線也已修掉；GAS @83、GitHub Pages、拍賣系統 @72 都已上線。
 
 ## 本次驗證
 頭貼、集點後端、集點、花園、拍賣測試全過；線上四處圖片逐張核對 12／12。
 
 ## 下次接續
 - 遊樂園系列預設不開放，老師在集點設定勾選後學生才抽得到（本次未讀取或更改線上設定）。
-- 摩天輪兩側、雲霄飛車左上有細小殘線，老師若修圖，重跑 build_snack_avatars → embed_points → stamp_garden → 拍賣 embed_avatars 再部署。
+- 之後若再換圖，重跑 build_snack_avatars → embed_points → stamp_garden → 拍賣 embed_avatars 再部署。
 
 ## 注意事項
 - 頭貼原圖資料夾不進 git，commit 時不要 add -A。
