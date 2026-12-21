@@ -35,7 +35,7 @@ var images = library.labels.map(function(label, i) {
   var plain = i >= 24 ? svg.replace(/href="data:image\/webp;base64,[A-Za-z0-9+\/=]+"/, '') : svg;
   if (i >= 24) assert.match(svg, /<image href="data:image\/webp;base64,/);
   assert.doesNotMatch(plain, /<script|<foreignObject|on\w+=|(?:href|src)=|javascript:/i);
-  assert.doesNotMatch(svg, /undefined|NaN|Infinity/);
+  assert.doesNotMatch(plain, /undefined|NaN|Infinity/); // 圖片的 base64 可能剛好含 NaN，只檢查 SVG 本體
   return svg;
 });
 assert.equal(new Set(images).size, 74);
